@@ -45,7 +45,6 @@ const techStacks = [
 
 const FOOTER = "\n\n— Developed by [jomadlcrz](https://github.com/jomadlcrz)";
 
-// Define proper TypeScript interfaces
 interface UserData {
   industry?: string;
   project_type?: string;
@@ -75,7 +74,7 @@ interface TelegramEditMessagePayload {
   text: string;
   parse_mode: string;
   disable_web_page_preview: boolean;
-  reply_markup?: TelegramReplyMarkup | null;
+  reply_markup?: TelegramReplyMarkup;
 }
 
 interface TelegramCallbackQuery {
@@ -98,7 +97,6 @@ interface TelegramUpdate {
   message?: TelegramMessage;
 }
 
-// In-memory store (in production, use Redis or database)
 const userDataStore = new Map<number, UserData>();
 
 function formatHeadingsForTelegram(mdText: string): string {
@@ -153,7 +151,7 @@ async function editMessage(
   chatId: number,
   messageId: number,
   text: string,
-  replyMarkup?: TelegramReplyMarkup | null,
+  replyMarkup?: TelegramReplyMarkup,
   parseMode: string = "Markdown"
 ): Promise<void> {
   const payload: TelegramEditMessagePayload = {
@@ -164,7 +162,7 @@ async function editMessage(
     disable_web_page_preview: true,
   };
 
-  if (replyMarkup !== undefined) {
+  if (replyMarkup) {
     payload.reply_markup = replyMarkup;
   }
 
@@ -191,17 +189,22 @@ Generate a creative capstone project idea in Markdown format.
 - Project Type: ${projectType}
 - Tech Stack: ${techStack}
 
+IMPORTANT: Make sure to naturally incorporate and mention the ${techStack} technology stack throughout the project description and features.
+
 Output format:
 # PROJECT TITLE
 
+## Tech Stack
+${techStack}
+
 ## Description
-Provide 3-5 sentences explaining the project.
+Provide 3-5 sentences explaining the project, specifically mentioning how ${techStack} will be utilized.
 
 ## Target Users
 - List 3-5 bullet points.
 
 ## Key Features
-- List 5-8 bullet points.
+- List 5-8 bullet points that highlight technical capabilities using ${techStack}.
 
 Do not include instructions or extra labels. Only output the final structured idea in Markdown.
 `;
@@ -223,6 +226,24 @@ Do not include instructions or extra labels. Only output the final structured id
   }
 }
 
+function createKeyboard(
+  options: string[],
+  prefix: string
+): TelegramReplyMarkup {
+  return {
+    inline_keyboard: options.map((option) => [
+      {
+        text: option,
+        callback_data: `${prefix}_${option}`,
+      },
+    ]),
+  };
+}
+
+function getDisplayText(callbackData: string): string {
+  return callbackData.split("_").slice(1).join("_");
+}
+
 export async function POST(req: NextRequest) {
   if (!TELEGRAM_TOKEN || !GEMINI_API_KEY) {
     return NextResponse.json(
@@ -234,7 +255,7 @@ export async function POST(req: NextRequest) {
   try {
     const update: TelegramUpdate = await req.json();
 
-    // Callback query handler
+    // Handle callback queries (button clicks)
     if (update.callback_query) {
       const callback = update.callback_query;
       const chatId = callback.message.chat.id;
@@ -249,76 +270,67 @@ export async function POST(req: NextRequest) {
       const userData = userDataStore.get(userId)!;
 
       if (data.startsWith("industry_")) {
-        const industry = data.split("_")[1];
+        const industry = getDisplayText(data);
         userData.industry = industry;
 
-        const keyboard: TelegramButton[][] = projectTypes.map((pt) => [
-          {
-            text: pt,
-            callback_data: `type_${pt.toLowerCase().replace(/ /g, "_")}`,
-          },
-        ]);
-
+        // Edit current message to show selection WITHOUT keyboard
         await editMessage(
           chatId,
           messageId,
-          `Selected industry: *${industry}*\nNow select a project type:`,
-          { inline_keyboard: keyboard }
+          `✅ *Industry Selected:* ${industry}\n\nChoose your project type:`,
+          createKeyboard(projectTypes, "type")
         );
       } else if (data.startsWith("type_")) {
-        const projectType = data
-          .split("_")
-          .slice(1)
-          .join("_")
-          .replace(/_/g, " ");
+        const projectType = getDisplayText(data);
         userData.project_type = projectType;
 
-        const keyboard: TelegramButton[][] = techStacks.map((ts) => [
-          {
-            text: ts,
-            callback_data: `tech_${ts.toLowerCase().replace(/ /g, "_")}`,
-          },
-        ]);
-
+        // Edit current message to show selection WITHOUT keyboard
         await editMessage(
           chatId,
           messageId,
-          `Selected project type: *${projectType}*\nNow select a tech stack (or choose 'Custom'):`,
-          { inline_keyboard: keyboard }
+          `✅ *Project Type Selected:* ${projectType}\n\nChoose your tech stack:`,
+          createKeyboard(techStacks, "tech")
         );
       } else if (data.startsWith("tech_")) {
-        const techStack = data.split("_").slice(1).join("_").replace(/_/g, " ");
+        const techStack = getDisplayText(data);
         userData.tech_stack = techStack;
 
-        if (techStack.toLowerCase() === "custom") {
+        if (techStack === "Custom") {
+          // Edit current message to show selection and ask for custom input
           await editMessage(
             chatId,
             messageId,
-            `Selected tech stack: *${techStack}*`,
-            null
+            `✅ *Tech Stack Selected:* Custom\n\nPlease enter your custom tech stack:`
           );
-          await sendMessage(chatId, "Please type your custom tech stack:");
         } else {
+          // Edit current message to show final selection and remove keyboard
           await editMessage(
             chatId,
             messageId,
-            `Selected tech stack: *${techStack}*\nGenerating capstone idea...`,
-            null
+            `🎯 *All Selections Complete!*\n\n• *Industry:* ${
+              userData.industry || "Random"
+            }\n• *Project Type:* ${
+              userData.project_type || "Random"
+            }\n• *Tech Stack:* ${techStack}\n\nGenerating your capstone idea...`
           );
 
           const industry = userData.industry || "Random";
           const projectType = userData.project_type || "Random";
+
           const idea = await generateCapstoneIdea(
             industry,
             projectType,
             techStack
           );
 
-          await sendMessage(chatId, `💡 Capstone Project Idea\n\n${idea}`);
+          // Send final idea in a new message
+          await sendMessage(chatId, `💡 *Capstone Project Idea*\n\n${idea}`);
+
+          userDataStore.delete(userId);
         }
       }
 
-      // Regular message handler
+      // Handle regular messages
     } else if (update.message) {
       const message = update.message;
       const chatId = message.chat.id;
@@ -326,28 +338,43 @@ export async function POST(req: NextRequest) {
       const text = message.text || "";
 
       if (text === "/start") {
-        const keyboard: TelegramButton[][] = industries.map((ind) => [
-          { text: ind, callback_data: `industry_${ind.toLowerCase()}` },
-        ]);
-
-        await sendMessage(chatId, "Select an industry:", {
-          inline_keyboard: keyboard,
-        });
+        await sendMessage(
+          chatId,
+          "🚀 *Welcome to Capstone Idea Generator!*\n\nLet's create an amazing project idea. Start by selecting an industry:",
+          createKeyboard(industries, "industry")
+        );
       } else if (userDataStore.has(userId)) {
         const userData = userDataStore.get(userId)!;
 
-        if (userData.tech_stack?.toLowerCase() === "custom") {
-          userData.tech_stack = text;
+        // Handle custom tech stack input
+        if (userData.tech_stack === "Custom" && text && text !== "/start") {
+          const customTechStack = text.trim();
           const industry = userData.industry || "Random";
           const projectType = userData.project_type || "Random";
 
           await sendMessage(
             chatId,
-            `Selected tech stack: *${text}*\nGenerating capstone idea...`
+            `🎯 *All Selections Complete!*\n\n• *Industry:* ${industry}\n• *Project Type:* ${projectType}\n• *Tech Stack:* ${customTechStack}\n\nGenerating your capstone idea...`
           );
 
-          const idea = await generateCapstoneIdea(industry, projectType, text);
-          await sendMessage(chatId, `💡 Capstone Project Idea\n\n${idea}`);
+          const idea = await generateCapstoneIdea(
+            industry,
+            projectType,
+            customTechStack
+          );
+
+          // Send final idea
+          await sendMessage(chatId, `💡 *Capstone Project Idea*\n\n${idea}`);
+
+          userDataStore.delete(userId);
+        } else if (text === "/start") {
+          // Restart process
+          await sendMessage(
+            chatId,
+            "Let's start over! Select an industry:",
+            createKeyboard(industries, "industry")
+          );
+          userDataStore.delete(userId);
         }
       }
     }
