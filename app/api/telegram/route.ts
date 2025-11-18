@@ -205,28 +205,22 @@ Generate a creative capstone project idea in Markdown format.
 - Project Type: ${projectType}
 - Tech Stack: ${techStack}
 
-IMPORTANT:
-1. If the tech stack is custom, suggest additional relevant items that complement ${techStack}.
-2. Capitalize the name of the custom tech stack and any suggested items naturally in the output, even if the input is lowercase.
-3. Mention ${techStack} and the suggested items naturally throughout the project description and features.
-4. Do NOT use colons (:) in the project title.
-
 Output format:
-# PROJECT TITLE
+# PROJECT TITLE (do NOT include any colons ":" in the title)
 
-## Tech Stack
-Include ${techStack} and any additional suggested items.
+## Recommended Tech Stacks
+- Suggest tech stacks for this project
 
 ## Description
-Provide 3-5 sentences explaining the project, specifically mentioning how ${techStack} and the additional items will be utilized.
+Provide 3-5 sentences explaining the project.
 
 ## Target Users
 - List 3-5 bullet points.
 
 ## Key Features
-- List 5-8 bullet points highlighting capabilities using ${techStack} and the additional items.
+- List 5-8 bullet points.
 
-Do not include instructions or extra labels. Only output the final structured idea in Markdown.
+Do not include instructions. Only output the final structured idea in Markdown.
 `;
 
   try {
