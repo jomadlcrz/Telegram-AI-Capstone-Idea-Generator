@@ -211,7 +211,7 @@ Output format:
 # PROJECT TITLE (do NOT include any colons ":" in the title)
 
 ## Recommended Tech Stacks
-- Suggest 3-5 tech stacks for this project
+- Suggest tech stacks for this project
 
 ## Description
 Provide 3-5 sentences explaining the project.
