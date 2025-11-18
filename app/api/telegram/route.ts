@@ -119,6 +119,22 @@ function formatHeadingsForTelegram(mdText: string): string {
   return formattedLines.join("\n");
 }
 
+function removeColonsFromTitle(mdText: string): string {
+  const lines = mdText.split("\n");
+  const formattedLines: string[] = [];
+
+  for (const line of lines) {
+    let processedLine = line;
+    // Remove colons from titles (lines starting with #)
+    if (line.trim().startsWith("# ")) {
+      processedLine = line.replace(/:/g, "");
+    }
+    formattedLines.push(processedLine);
+  }
+
+  return formattedLines.join("\n");
+}
+
 async function sendMessage(
   chatId: number,
   text: string,
@@ -189,7 +205,9 @@ Generate a creative capstone project idea in Markdown format.
 - Project Type: ${projectType}
 - Tech Stack: ${techStack}
 
-IMPORTANT: Make sure to naturally incorporate and mention the ${techStack} technology stack throughout the project description and features.
+IMPORTANT: 
+1. Make sure to naturally incorporate and mention the ${techStack} technology stack throughout the project description and features.
+2. Do NOT use colons (:) in the project title. Use a creative title without punctuation.
 
 Output format:
 # PROJECT TITLE
@@ -217,8 +235,11 @@ Do not include instructions or extra labels. Only output the final structured id
       contents: prompt,
     });
 
-    const rawIdea =
-      response.text?.trim() || "Sorry, no idea could be generated.";
+    let rawIdea = response.text?.trim() || "Sorry, no idea could be generated.";
+
+    // Remove colons from title as an additional safety measure
+    rawIdea = removeColonsFromTitle(rawIdea);
+
     return formatHeadingsForTelegram(rawIdea);
   } catch (error) {
     console.error("Gemini API error:", error);
@@ -323,7 +344,7 @@ export async function POST(req: NextRequest) {
             techStack
           );
 
-          // Send final idea in a new message
+          // Send final idea in a new message - WITHOUT the "Based on your selections" section
           await sendMessage(chatId, `💡 *Capstone Project Idea*\n\n${idea}`);
 
           userDataStore.delete(userId);
@@ -363,7 +384,7 @@ export async function POST(req: NextRequest) {
             customTechStack
           );
 
-          // Send final idea
+          // Send final idea - WITHOUT the "Based on your selections" section
           await sendMessage(chatId, `💡 *Capstone Project Idea*\n\n${idea}`);
 
           userDataStore.delete(userId);
