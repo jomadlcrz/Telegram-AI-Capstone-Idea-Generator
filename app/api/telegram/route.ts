@@ -119,22 +119,6 @@ function formatHeadingsForTelegram(mdText: string): string {
   return formattedLines.join("\n");
 }
 
-function removeColonsFromTitle(mdText: string): string {
-  const lines = mdText.split("\n");
-  const formattedLines: string[] = [];
-
-  for (const line of lines) {
-    let processedLine = line;
-    // Remove colons from titles (lines starting with #)
-    if (line.trim().startsWith("# ")) {
-      processedLine = line.replace(/:/g, "");
-    }
-    formattedLines.push(processedLine);
-  }
-
-  return formattedLines.join("\n");
-}
-
 async function sendMessage(
   chatId: number,
   text: string,
@@ -160,8 +144,15 @@ async function sendMessage(
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    if (errorMessage.includes("Timeout") || errorMessage.includes("timeout") || errorMessage.includes("ConnectTimeout")) {
-      console.error("Failed to send message: Connection Timeout - Telegram API is unreachable", error);
+    if (
+      errorMessage.includes("Timeout") ||
+      errorMessage.includes("timeout") ||
+      errorMessage.includes("ConnectTimeout")
+    ) {
+      console.error(
+        "Failed to send message: Connection Timeout - Telegram API is unreachable",
+        error
+      );
     } else {
       console.error("Failed to send message:", error);
     }
@@ -195,8 +186,15 @@ async function editMessage(
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    if (errorMessage.includes("Timeout") || errorMessage.includes("timeout") || errorMessage.includes("ConnectTimeout")) {
-      console.error("Failed to edit message: Connection Timeout - Telegram API is unreachable", error);
+    if (
+      errorMessage.includes("Timeout") ||
+      errorMessage.includes("timeout") ||
+      errorMessage.includes("ConnectTimeout")
+    ) {
+      console.error(
+        "Failed to edit message: Connection Timeout - Telegram API is unreachable",
+        error
+      );
     } else {
       console.error("Failed to edit message:", error);
     }
@@ -243,9 +241,6 @@ Do not include instructions. Only output the final structured idea in Markdown.
     });
 
     let rawIdea = response.text?.trim() || "Sorry, no idea could be generated.";
-
-    // Remove colons from title as an additional safety measure
-    rawIdea = removeColonsFromTitle(rawIdea);
 
     return formatHeadingsForTelegram(rawIdea);
   } catch (error) {
