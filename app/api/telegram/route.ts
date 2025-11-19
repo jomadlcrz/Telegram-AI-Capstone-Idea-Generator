@@ -159,7 +159,12 @@ async function sendMessage(
       body: JSON.stringify(payload),
     });
   } catch (error) {
-    console.error("Failed to send message:", error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    if (errorMessage.includes("Timeout") || errorMessage.includes("timeout") || errorMessage.includes("ConnectTimeout")) {
+      console.error("Failed to send message: Connection Timeout - Telegram API is unreachable", error);
+    } else {
+      console.error("Failed to send message:", error);
+    }
   }
 }
 
@@ -189,7 +194,12 @@ async function editMessage(
       body: JSON.stringify(payload),
     });
   } catch (error) {
-    console.error("Failed to edit message:", error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    if (errorMessage.includes("Timeout") || errorMessage.includes("timeout") || errorMessage.includes("ConnectTimeout")) {
+      console.error("Failed to edit message: Connection Timeout - Telegram API is unreachable", error);
+    } else {
+      console.error("Failed to edit message:", error);
+    }
   }
 }
 
@@ -209,16 +219,16 @@ Output format:
 # Project Title
 Do not include any colons ":" in the title.
 
-## Tech Stacks
-- Suggest tech stacks for this project add slashes "/".
+# Tech Stacks
+- Suggest tech stacks for this project. List bullet points.
 
-## Description
+# Description
 Provide 3-5 sentences explaining the project.
 
-## Target Users
+# Target Users
 - List 3-5 bullet points.
 
-## Key Features
+# Key Features
 - List 5-8 bullet points.
 
 Do not include instructions. Only output the final structured idea in Markdown.
