@@ -206,10 +206,11 @@ Generate a creative capstone project idea in Markdown format.
 - Tech Stack: ${techStack}
 
 Output format:
-# PROJECT TITLE (do NOT include any colons ":" in the title)
+# Project Title
+Do not include any colons ":" in the title.
 
-## Recommended Tech Stacks
-- Suggest tech stacks for this project
+## Tech Stacks
+- Suggest tech stacks for this project add slashes "/".
 
 ## Description
 Provide 3-5 sentences explaining the project.
