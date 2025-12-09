@@ -240,7 +240,7 @@ Do not include instructions. Only output the final structured idea in Markdown.
       contents: prompt,
     });
 
-    let rawIdea = response.text?.trim() || "Sorry, no idea could be generated.";
+    const rawIdea = response.text?.trim() || "Sorry, no idea could be generated.";
 
     return formatHeadingsForTelegram(rawIdea);
   } catch (error) {
