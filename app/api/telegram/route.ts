@@ -218,15 +218,19 @@ Output format:
 Do not include any colons ":" in the title.
 
 # Tech Stacks
+
 - Suggest tech stacks for this project. List bullet points.
 
 # Description
+
 Provide 3-5 sentences explaining the project.
 
 # Target Users
+
 - List 3-5 bullet points.
 
 # Key Features
+
 - List 5-8 bullet points.
 
 Do not include instructions. Only output the final structured idea in Markdown.
