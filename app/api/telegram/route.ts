@@ -90,8 +90,23 @@ const MAX_RECENT_TITLES_PER_USER = 8;
 const recentTitlesByUser = new Map<number, string[]>();
 
 const CUSTOM_PROMPT_MARKER = "Custom Tech Stack";
+const TYPING_REFRESH_MS = 4_500;
 
-let warnedMissingWebhookSecret = false;
+async function withTypingIndicator<T>(
+  chatId: number,
+  fn: () => Promise<T>
+): Promise<T> {
+  await sendChatAction(chatId, "typing");
+  const timer = setInterval(() => {
+    void sendChatAction(chatId, "typing");
+  }, TYPING_REFRESH_MS);
+
+  try {
+    return await fn();
+  } finally {
+    clearInterval(timer);
+  }
+}
 
 function isSecretValid(provided: string | null, expected: string): boolean {
   if (!provided) return false;
@@ -239,12 +254,12 @@ async function generateAndSendIdea(
   const techStack = options?.customTech || getOptionValue(TECH_STACKS, techIdx);
   const excludeTitles = getExcludedTitles(userId, options?.previousTitle);
 
-  await sendChatAction(chatId, "typing");
-
   const startedAt = Date.now();
-  const idea = await generateCapstoneIdea(industry, projectType, techStack, {
-    excludeTitles,
-  });
+  const idea = await withTypingIndicator(chatId, () =>
+    generateCapstoneIdea(industry, projectType, techStack, {
+      excludeTitles,
+    })
+  );
   logAiMetric(
     options?.action || "generate_idea",
     Date.now() - startedAt,
@@ -502,10 +517,11 @@ async function handleCallbackQuery(
 
     recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Drafting Chapter 1 starter...");
-    await sendChatAction(chatId, "typing");
 
     const startedAt = Date.now();
-    const proposal = await expandCapstoneProposal(ideaText);
+    const proposal = await withTypingIndicator(chatId, () =>
+      expandCapstoneProposal(ideaText)
+    );
     logAiMetric(
       "expand_proposal",
       Date.now() - startedAt,
@@ -554,10 +570,11 @@ async function handleCallbackQuery(
 
     recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Designing architecture & schema...");
-    await sendChatAction(chatId, "typing");
 
     const startedAt = Date.now();
-    const arch = await generateArchitectureAndSchema(ideaText);
+    const arch = await withTypingIndicator(chatId, () =>
+      generateArchitectureAndSchema(ideaText)
+    );
     logAiMetric(
       "architecture_schema",
       Date.now() - startedAt,
@@ -780,13 +797,13 @@ export async function POST(req: NextRequest) {
         { status: 401, headers: NO_STORE_HEADERS }
       );
     }
-  } else if (
-    process.env.NODE_ENV === "production" &&
-    !warnedMissingWebhookSecret
-  ) {
-    warnedMissingWebhookSecret = true;
-    console.warn(
-      "TELEGRAM_WEBHOOK_SECRET is not set in production. Webhook requests are unauthenticated."
+  } else if (process.env.NODE_ENV === "production") {
+    console.error(
+      "TELEGRAM_WEBHOOK_SECRET is required in production. Rejecting webhook request."
+    );
+    return NextResponse.json(
+      { error: "Webhook secret not configured" },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
 

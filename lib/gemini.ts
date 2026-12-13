@@ -24,7 +24,10 @@ export {
 };
 
 const MODEL_NAME = "gemini-2.5-flash";
-const GEMINI_TIMEOUT_MS = 22_000;
+const GEMINI_TOTAL_BUDGET_MS = 22_000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 14_000;
+const GEMINI_RETRY_BACKOFF_MS = 800;
+const GEMINI_MIN_RETRY_BUDGET_MS = 5_000;
 
 const FOCUS_ANGLES = [
   "offline-first field operations for low-connectivity areas",
@@ -90,13 +93,30 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-async function withRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  retries = 1,
+  deadline = Date.now() + GEMINI_TOTAL_BUDGET_MS
+): Promise<T> {
+  const remainingMs = deadline - Date.now();
+  if (remainingMs <= 0) {
+    throw new Error("Gemini request exceeded total time budget");
+  }
+
+  const attemptTimeoutMs = Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, remainingMs);
   try {
-    return await withTimeout(fn(), GEMINI_TIMEOUT_MS);
+    return await withTimeout(fn(), attemptTimeoutMs);
   } catch (error) {
-    if (retries > 0 && isTransientError(error)) {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      return withRetry(fn, retries - 1);
+    const budgetAfterBackoff = deadline - Date.now() - GEMINI_RETRY_BACKOFF_MS;
+    if (
+      retries > 0 &&
+      isTransientError(error) &&
+      budgetAfterBackoff >= GEMINI_MIN_RETRY_BUDGET_MS
+    ) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, GEMINI_RETRY_BACKOFF_MS)
+      );
+      return withRetry(fn, retries - 1, deadline);
     }
     throw error;
   }
