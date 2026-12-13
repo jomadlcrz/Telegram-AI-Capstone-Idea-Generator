@@ -1,19 +1,20 @@
 # Telegram AI Capstone Idea Generator
 
-A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`)** that helps IT & CS students generate thesis-ready capstone project ideas, complete with Chapter 1 proposal starters, 3NF database schemas, and Markdown export.
+A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`)** for BSIT and BSCS students. Generate capstone project ideas, Chapter 1 Statement of the Problem starters, normalized 3NF database schemas, and Markdown files directly inside Telegram.
 
 ## Features
 
-- **Stateless 3-Step Guided Wizard:** Select Industry, Project Type, and Tech Stack (or enter a custom stack) using compact 2-column inline keyboards with Back navigation—safe across serverless cold starts.
-- **Structured AI Output:** Uses Gemini JSON schema output + escaped Telegram HTML formatting (with plain-text fallback) so messages never break on special characters.
-- **Rich Capstone Details:** Every generated idea includes a Problem Statement, Overview, UN SDG alignment, Feasibility & Timeline, Recommended Tech Stack, Target Users, Key Features, and Suggested APIs/Datasets/Hardware.
+- **Stateless 3-Step Flow:** Pick from 14 industries, 10 project types, and 13 tech stacks (or type a custom stack) using 2-column inline buttons with Back navigation. State lives in `callback_data` and `force_reply` prompts so serverless cold starts do not break the flow.
+- **Anti-Repetition Engine:** Combines stateless previous-title exclusion on Regenerate, a per-user recent-titles ring buffer, 12 rotating problem-focus angles, and anti-cliché system rules to prevent repeated ideas.
+- **Structured AI Output:** Uses Gemini JSON schema output and escaped Telegram HTML formatting (with automatic plain-text fallback) so special characters never break messages.
 - **Post-Generation Actions:**
-  - `Regenerate` — Generate another idea with the same filters
-  - `Expand Proposal` — Draft Statement of the Problem, Objectives, Scope & Limitations, and Significance of the Study
-  - `Architecture & DB` — Generate system architecture components, 3NF database tables, and core endpoints
-  - `Export as .md` — Download the idea as a Markdown file directly in Telegram
+  - `Regenerate`: Get a fresh idea with the same filters
+  - `Expand Proposal`: Draft Statement of the Problem, General and Specific Objectives, Scope and Limitations, and Significance of the Study
+  - `Architecture & DB`: Generate system components, 3NF database tables, and core API endpoints
+  - `Export as .md`: Download any brief, proposal, or schema as a Markdown file in Telegram
 - **Quick Commands:** `/start`, `/random`, `/help`, `/cancel`.
-- **Reliability & Security:** Verifies `x-telegram-bot-api-secret-token`, enforces a 15-second per-user AI cooldown, retries transient Gemini errors, and exposes a `GET /api/telegram` health check.
+- **Reliability & Security:** Constant-time (`timingSafeEqual`) webhook secret verification, `update_id` deduplication, 15-second per-user AI cooldown (refunded automatically if Gemini fails), 22-second AI timeout with transient retry, prompt-injection sanitization, group-chat spam protection, 256 KB webhook body cap, and HTTP security headers.
+- **SEO & WCAG 2.1 AA Landing Page:** Includes `robots.txt`, `sitemap.xml`, `SoftwareApplication` / `HowTo` / `FAQPage` / `VideoObject` JSON-LD, accessible mobile menu, and 0 KB client JS.
 
 ## Tech Stack
 
@@ -39,6 +40,7 @@ TELEGRAM_TOKEN=your_telegram_bot_token
 GEMINI_API_KEY=your_gemini_api_key
 TELEGRAM_WEBHOOK_SECRET=your_random_webhook_secret
 NEXT_PUBLIC_TELEGRAM_BOT_USERNAME=your_bot_username
+NEXT_PUBLIC_SITE_URL=https://your-app.vercel.app
 ```
 
 ### 3. Run locally
@@ -51,13 +53,13 @@ Open [http://localhost:3000](http://localhost:3000) to view the landing page.
 
 ## Telegram Webhook Setup
 
-Deploy the project (e.g., on Vercel), then register the webhook, secret token, and bot commands with a single command:
+Deploy the project (for example, on Vercel), then register the webhook, secret token, and bot commands with one command:
 
 ```bash
 npm run bot:setup -- https://<your-domain>
 ```
 
-Inspect your live bot and webhook status anytime:
+Check your live bot and webhook status anytime:
 
 ```bash
 npm run bot:info
@@ -79,10 +81,12 @@ npm test
 
 ## Project Structure
 
-- `app/api/telegram/route.ts` — Telegram webhook (`POST`) and health check (`GET`) handler
-- `lib/capstone-options.ts` — Options lists, 2-column inline keyboards, and stateless `callback_data` helpers
-- `lib/telegram.ts` — Telegram Bot API client (`HTML` mode, fallback, timeouts, `answerCallbackQuery`, `sendChatAction`, `sendDocument`)
-- `lib/gemini.ts` — Structured Gemini generators with retry for ideas, Chapter 1 proposals, architecture/DB schemas, and `.md` export
-- `scripts/setup-webhook.mjs` — One-command Telegram webhook and command menu setup
-- `tests/bot.test.ts` — Unit tests for keyboards, HTML escaping, and Markdown export
-- `app/page.tsx` — Landing page with Telegram preview and command reference
+- `app/api/telegram/route.ts`: Telegram webhook (`POST`) and health check (`GET`) handler
+- `lib/capstone-options.ts`: Industry, project type, and tech stack options plus 2-column inline keyboards
+- `lib/telegram.ts`: Telegram Bot API client (`HTML` mode, plain-text fallback, timeouts, `answerCallbackQuery`, `sendChatAction`, `sendDocument`)
+- `lib/gemini.ts`: Singleton Gemini client with timeout, retry, prompt-injection hardening, and anti-repetition engine
+- `lib/formatters.ts`: HTML formatters, input sanitizer, title extractor, and Markdown export builder
+- `scripts/setup-webhook.mjs`: One-command Telegram webhook and command menu setup
+- `tests/bot.test.ts`: Unit tests for keyboards, HTML escaping, sanitization, title extraction, and Markdown export
+- `app/page.tsx`, `app/not-found.tsx`, `app/robots.ts`, `app/sitemap.ts`: SEO-optimized, WCAG 2.1 AA landing page and crawl routes
+- `global.d.ts`: TypeScript declaration for CSS side-effect imports
