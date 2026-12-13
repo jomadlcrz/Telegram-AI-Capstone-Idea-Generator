@@ -140,9 +140,9 @@ export default function Home() {
     name: "AI Capstone Idea Generator Telegram Bot Walkthrough",
     description:
       "Walkthrough showing how to generate a BSIT or BSCS capstone project brief, Chapter 1 proposal starter, 3NF database schema, and Markdown export inside Telegram.",
-    thumbnailUrl: ["https://i.ytimg.com/vi/b1Ym8mT1_Ac/maxresdefault.jpg"],
-    embedUrl: "https://www.youtube.com/embed/b1Ym8mT1_Ac",
-    contentUrl: "https://youtu.be/b1Ym8mT1_Ac",
+    thumbnailUrl: ["https://i.ytimg.com/vi/ou5it8VAUCs/maxresdefault.jpg"],
+    embedUrl: "https://www.youtube.com/embed/ou5it8VAUCs",
+    contentUrl: "https://youtu.be/ou5it8VAUCs",
     uploadDate: "2026-12-13",
     duration: "PT23S",
   };
@@ -342,7 +342,7 @@ export default function Home() {
             >
               <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
                 <iframe
-                  src="https://www.youtube-nocookie.com/embed/b1Ym8mT1_Ac?rel=0&modestbranding=1"
+                  src="https://www.youtube-nocookie.com/embed/ou5it8VAUCs?rel=0&modestbranding=1"
                   title="AI Capstone Idea Generator for Telegram Walkthrough"
                   loading="lazy"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
