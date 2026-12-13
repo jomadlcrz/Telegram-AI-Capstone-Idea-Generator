@@ -42,9 +42,9 @@ if (!token) {
 const API_BASE = `https://api.telegram.org/bot${token}`;
 
 const BOT_COMMANDS = [
-  { command: "start", description: "Start the 3-step capstone idea wizard" },
-  { command: "random", description: "Generate an instant random capstone idea" },
-  { command: "help", description: "Show available commands and features" },
+  { command: "start", description: "Pick an industry, project type, and tech stack" },
+  { command: "random", description: "Get a random capstone idea right away" },
+  { command: "help", description: "Show commands and available actions" },
   { command: "cancel", description: "Cancel custom tech stack input" },
 ];
 
