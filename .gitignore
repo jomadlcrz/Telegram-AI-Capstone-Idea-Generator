@@ -47,3 +47,7 @@ next-env.d.ts
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# playwright artifacts
+.playwright-cli/
+output/

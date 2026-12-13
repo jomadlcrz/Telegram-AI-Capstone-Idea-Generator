@@ -1,7 +1,7 @@
 import type { TelegramInlineKeyboardMarkup } from "./capstone-options";
 export { escapeHtml } from "./formatters";
 
-export interface TelegramForceReplyMarkup {
+interface TelegramForceReplyMarkup {
   force_reply: true;
   input_field_placeholder?: string;
   selective?: boolean;
@@ -39,7 +39,7 @@ export interface TelegramUpdate {
   message?: TelegramMessage;
 }
 
-export const FOOTER_HTML =
+const FOOTER_HTML =
   '\n\n— Developed by <a href="https://github.com/jomadlcrz">jomadlcrz</a>';
 
 const TELEGRAM_MAX_MESSAGE_LENGTH = 4096;

@@ -1,4 +1,4 @@
-export interface TelegramInlineButton {
+interface TelegramInlineButton {
   text: string;
   callback_data: string;
 }
