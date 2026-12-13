@@ -7,15 +7,15 @@ import {
 const HOW_TO_STEPS = [
   {
     name: "Start the bot in Telegram",
-    text: "Send /start to pick an industry, project type, and preset or custom tech stack—or send /random for an immediate brief.",
+    text: "Send /start to pick an industry, project type, and preset or custom tech stack, or send /random for an immediate brief.",
   },
   {
     name: "Review or regenerate your brief",
-    text: "Check the generated problem statement, UN SDG alignment, feasibility timeline, and recommended stack. Tap Regenerate to get another variation with the same filters.",
+    text: "Read the problem statement, UN SDG match, timeline, and recommended stack. Tap Regenerate for another idea with the same filters.",
   },
   {
     name: "Expand into Chapter 1, 3NF schema, and export",
-    text: "Tap Expand Proposal for Statement of the Problem and Objectives, Architecture & DB for normalized 3NF tables, and Export as .md to download a Markdown file.",
+    text: "Tap Expand Proposal for Statement of the Problem and Objectives, Architecture & DB for 3NF tables, and Export as .md to download a Markdown file.",
   },
 ];
 
@@ -23,27 +23,27 @@ const FAQS = [
   {
     question: "Is the Telegram AI Capstone Idea Generator free to use?",
     answer:
-      "Yes. Open the bot in Telegram to generate BSIT and BSCS capstone ideas, Chapter 1 proposal starters, 3NF database schemas, and Markdown exports at no cost. A 15-second cooldown applies between AI generations.",
+      "Yes. Open the bot in Telegram to generate BSIT and BSCS capstone ideas, Chapter 1 starters, 3NF database schemas, and Markdown files for free. There is a 15-second cooldown between AI requests.",
   },
   {
     question: "Who is this capstone idea generator built for?",
     answer:
-      "It is built for undergraduate BSIT, BSCS, Information Systems, and Computer Engineering students preparing for title defense, as well as capstone advisers reviewing project scopes.",
+      "It is built for BSIT, BSCS, Information Systems, and Computer Engineering students preparing for title defense, plus capstone advisers looking for fresh project topics.",
   },
   {
     question: "Can I use a custom tech stack not listed in the presets?",
     answer:
-      "Yes. Choose Custom in Step 3 of /start and reply with any framework or hardware—such as Supabase, Vue, Go, Raspberry Pi, or Unity—to tailor the generated project brief.",
+      "Yes. Pick Custom in Step 3 of /start and reply with any framework or hardware (such as Supabase, Vue, Go, Raspberry Pi, or Unity) to get ideas built around your tools.",
   },
   {
     question: "Does the bot generate Chapter 1 SOPs and database schemas?",
     answer:
-      "Yes. Tap Expand Proposal under any generated idea for Statement of the Problem, General and Specific Objectives, Scope and Limitations, and Significance of the Study, or tap Architecture & DB for normalized 3NF tables and API endpoints.",
+      "Yes. Tap Expand Proposal under any idea for Statement of the Problem, General and Specific Objectives, Scope and Limitations, and Significance of the Study. Tap Architecture & DB for 3NF tables and API endpoints.",
   },
   {
     question: "How do I export a capstone idea to Markdown?",
     answer:
-      "Tap Export as .md under any generated brief, Chapter 1 proposal starter, or architecture output to receive a formatted Markdown file directly in Telegram for Notion, VS Code, GitHub, or Google Docs.",
+      "Tap Export as .md under any generated brief, Chapter 1 starter, or architecture output to get a formatted Markdown file right in Telegram for Notion, VS Code, GitHub, or Google Docs.",
   },
 ];
 
@@ -57,8 +57,8 @@ export default function Home() {
     : "https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator";
 
   const commands = [
-    { cmd: "/start", desc: "Launch the 3-step guided idea wizard" },
-    { cmd: "/random", desc: "Generate a surprise capstone brief in one tap" },
+    { cmd: "/start", desc: "Pick an industry, project type, and tech stack" },
+    { cmd: "/random", desc: "Generate a random capstone idea right away" },
     { cmd: "/help", desc: "View commands and post-generation actions" },
     { cmd: "/cancel", desc: "Cancel custom tech stack input" },
   ];
@@ -285,11 +285,10 @@ export default function Home() {
               </h1>
 
               <p className="mt-5 max-w-[54ch] text-base leading-7 text-zinc-400">
-                Generate thesis-ready BSIT and BSCS capstone project ideas in
-                Telegram. Pick your industry, project type, and tech stack to
-                get structured briefs with problem statements, UN SDG alignment,
-                Chapter 1 proposal starters, 3NF database schemas, and Markdown
-                exports.
+                Generate BSIT and BSCS capstone project ideas in Telegram. Pick
+                your industry, project type, and tech stack to get structured
+                briefs with problem statements, UN SDG matches, Chapter 1
+                starters, 3NF database schemas, and Markdown files.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
