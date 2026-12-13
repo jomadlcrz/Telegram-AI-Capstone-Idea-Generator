@@ -43,7 +43,42 @@ const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
  * without using Telegram's reply-to prompt. Primary state is stateless via
  * callback_data and force_reply message text so serverless cold starts never lose it.
  */
-const pendingCustomTech = new Map<number, { indIdx: number; typeIdx: number }>();
+const CUSTOM_TECH_TTL_MS = 10 * 60_000;
+const pendingCustomTech = new Map<
+  number,
+  { indIdx: number; typeIdx: number; createdAt: number }
+>();
+
+const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+
+function setPendingCustomTech(
+  userId: number,
+  indIdx: number,
+  typeIdx: number
+): void {
+  const now = Date.now();
+  pendingCustomTech.set(userId, { indIdx, typeIdx, createdAt: now });
+
+  if (pendingCustomTech.size > 500) {
+    for (const [uid, entry] of pendingCustomTech) {
+      if (now - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
+        pendingCustomTech.delete(uid);
+      }
+    }
+  }
+}
+
+function getPendingCustomTech(
+  userId: number
+): { indIdx: number; typeIdx: number } | undefined {
+  const entry = pendingCustomTech.get(userId);
+  if (!entry) return undefined;
+  if (Date.now() - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
+    pendingCustomTech.delete(userId);
+    return undefined;
+  }
+  return { indIdx: entry.indIdx, typeIdx: entry.typeIdx };
+}
 
 const AI_COOLDOWN_MS = 15_000;
 const lastGenerationAt = new Map<number, number>();
@@ -337,7 +372,7 @@ async function handleCallbackQuery(
     const techStack = getOptionValue(TECH_STACKS, techIdx);
 
     if (techStack === "Custom") {
-      pendingCustomTech.set(userId, { indIdx, typeIdx });
+      setPendingCustomTech(userId, indIdx, typeIdx);
       await answerCallbackQuery(callback.id, "Enter your custom tech stack");
 
       await editMessage(
@@ -658,7 +693,7 @@ async function handleMessage(
 
   // Check stateless force_reply context first, then fallback map
   const replyContext = parseCustomPromptContext(message.reply_to_message?.text);
-  const fallbackContext = pendingCustomTech.get(userId);
+  const fallbackContext = getPendingCustomTech(userId);
   const customContext = replyContext || fallbackContext;
 
   if (customContext && !text.startsWith("/")) {
@@ -755,8 +790,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const contentLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BODY_BYTES) {
+    return NextResponse.json(
+      { error: "Payload too large" },
+      { status: 413, headers: NO_STORE_HEADERS }
+    );
+  }
+
   try {
     const update = (await req.json()) as TelegramUpdate;
+    if (!update || typeof update !== "object") {
+      return NextResponse.json({ status: "ignored" }, { headers: NO_STORE_HEADERS });
+    }
 
     if (isDuplicateUpdate(update.update_id)) {
       return NextResponse.json(
