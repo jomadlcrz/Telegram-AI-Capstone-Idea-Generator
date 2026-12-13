@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   INDUSTRIES,
@@ -13,11 +14,13 @@ import {
 import {
   buildExportMarkdown,
   expandCapstoneProposal,
+  extractTitleFromMessage,
   formatArchitectureHtml,
   formatCapstoneIdeaHtml,
   formatExpandedProposalHtml,
   generateArchitectureAndSchema,
   generateCapstoneIdea,
+  sanitizeCustomTech,
 } from "@/lib/gemini";
 import {
   type TelegramCallbackQuery,
@@ -33,6 +36,8 @@ import {
 
 export const maxDuration = 30;
 
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+
 /**
  * Lightweight fallback map for users who type a custom tech stack directly
  * without using Telegram's reply-to prompt. Primary state is stateless via
@@ -43,7 +48,42 @@ const pendingCustomTech = new Map<number, { indIdx: number; typeIdx: number }>()
 const AI_COOLDOWN_MS = 15_000;
 const lastGenerationAt = new Map<number, number>();
 
+const UPDATE_DEDUP_TTL_MS = 5 * 60_000;
+const processedUpdates = new Map<number, number>();
+
+const MAX_RECENT_TITLES_PER_USER = 8;
+const recentTitlesByUser = new Map<number, string[]>();
+
 const CUSTOM_PROMPT_MARKER = "Custom Tech Stack";
+
+let warnedMissingWebhookSecret = false;
+
+function isSecretValid(provided: string | null, expected: string): boolean {
+  if (!provided) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function isDuplicateUpdate(updateId?: number): boolean {
+  if (typeof updateId !== "number") return false;
+  const now = Date.now();
+  const seenAt = processedUpdates.get(updateId);
+  if (seenAt !== undefined && now - seenAt < UPDATE_DEDUP_TTL_MS) {
+    return true;
+  }
+
+  processedUpdates.set(updateId, now);
+  if (processedUpdates.size > 2000) {
+    for (const [id, ts] of processedUpdates) {
+      if (now - ts >= UPDATE_DEDUP_TTL_MS) {
+        processedUpdates.delete(id);
+      }
+    }
+  }
+  return false;
+}
 
 function getCooldownRemainingSeconds(userId: number): number {
   const now = Date.now();
@@ -61,7 +101,6 @@ function recordGeneration(userId: number): void {
   const now = Date.now();
   lastGenerationAt.set(userId, now);
 
-  // Periodically prune expired entries to prevent unbounded memory growth
   if (lastGenerationAt.size > 1000) {
     for (const [uid, ts] of lastGenerationAt) {
       if (now - ts >= AI_COOLDOWN_MS) {
@@ -69,6 +108,52 @@ function recordGeneration(userId: number): void {
       }
     }
   }
+}
+
+function clearCooldown(userId: number): void {
+  lastGenerationAt.delete(userId);
+}
+
+function getExcludedTitles(userId: number, extraTitle?: string | null): string[] {
+  const recent = recentTitlesByUser.get(userId) || [];
+  const combined = new Set<string>(recent);
+  if (extraTitle) combined.add(extraTitle);
+  return [...combined].slice(-MAX_RECENT_TITLES_PER_USER);
+}
+
+function rememberTitle(userId: number, title: string): void {
+  const clean = title.trim();
+  if (!clean) return;
+
+  const existing = recentTitlesByUser.get(userId) || [];
+  const updated = [...existing.filter((t) => t !== clean), clean].slice(
+    -MAX_RECENT_TITLES_PER_USER
+  );
+  recentTitlesByUser.set(userId, updated);
+
+  if (recentTitlesByUser.size > 500) {
+    const oldestKey = recentTitlesByUser.keys().next().value;
+    if (oldestKey !== undefined) {
+      recentTitlesByUser.delete(oldestKey);
+    }
+  }
+}
+
+function logAiMetric(
+  action: string,
+  durationMs: number,
+  ok: boolean,
+  updateId?: number
+): void {
+  console.info(
+    JSON.stringify({
+      event: "ai_request",
+      updateId: updateId ?? null,
+      action,
+      durationMs,
+      ok,
+    })
+  );
 }
 
 function parseCommand(text: string): string {
@@ -103,35 +188,57 @@ function parseCustomPromptContext(
 
 async function generateAndSendIdea(
   chatId: number,
+  userId: number,
   indIdx: number,
   typeIdx: number,
   techIdx: number,
-  customTech?: string
+  options?: {
+    customTech?: string;
+    previousTitle?: string | null;
+    updateId?: number;
+    action?: string;
+  }
 ): Promise<void> {
   const industry = getOptionValue(INDUSTRIES, indIdx);
   const projectType = getOptionValue(PROJECT_TYPES, typeIdx);
-  const techStack = customTech || getOptionValue(TECH_STACKS, techIdx);
+  const techStack = options?.customTech || getOptionValue(TECH_STACKS, techIdx);
+  const excludeTitles = getExcludedTitles(userId, options?.previousTitle);
 
   await sendChatAction(chatId, "typing");
 
-  const idea = await generateCapstoneIdea(industry, projectType, techStack);
+  const startedAt = Date.now();
+  const idea = await generateCapstoneIdea(industry, projectType, techStack, {
+    excludeTitles,
+  });
+  logAiMetric(
+    options?.action || "generate_idea",
+    Date.now() - startedAt,
+    Boolean(idea),
+    options?.updateId
+  );
 
   if (!idea) {
+    clearCooldown(userId);
     await sendMessage(
       chatId,
-      "Sorry, I couldn't generate an idea right now. Please try again in a moment."
+      "Could not generate an idea right now. Please try again."
     );
     return;
   }
 
+  rememberTitle(userId, idea.title);
+
   await sendMessage(
     chatId,
     formatCapstoneIdeaHtml(idea),
-    createIdeaActionsKeyboard(indIdx, typeIdx, techIdx, customTech)
+    createIdeaActionsKeyboard(indIdx, typeIdx, techIdx, options?.customTech)
   );
 }
 
-async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<void> {
+async function handleCallbackQuery(
+  callback: TelegramCallbackQuery,
+  updateId?: number
+): Promise<void> {
   const data = callback.data || "";
   const message = callback.message;
 
@@ -151,7 +258,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     await editMessage(
       chatId,
       messageId,
-      "<b>Capstone Idea Generator</b>\n\nStep 1 of 3 — Select an <b>industry</b>:",
+      "<b>Capstone Idea Generator</b>\n\nStep 1 of 3: Select an <b>industry</b>.",
       createIndustryKeyboard()
     );
     return;
@@ -163,7 +270,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     await answerCallbackQuery(callback.id);
     await sendMessage(
       chatId,
-      "<b>Let's create a new capstone idea!</b>\n\nStep 1 of 3 — Select an <b>industry</b>:",
+      "<b>New capstone idea</b>\n\nStep 1 of 3: Select an <b>industry</b>.",
       createIndustryKeyboard()
     );
     return;
@@ -178,7 +285,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     await editMessage(
       chatId,
       messageId,
-      `<b>Industry:</b> ${escapeHtml(industry)}\n\nStep 2 of 3 — Choose your <b>project type</b>:`,
+      `<b>Industry:</b> ${escapeHtml(industry)}\n\nStep 2 of 3: Choose a <b>project type</b>.`,
       createProjectTypeKeyboard(indIdx)
     );
     return;
@@ -193,7 +300,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     await editMessage(
       chatId,
       messageId,
-      `<b>Industry:</b> ${escapeHtml(industry)}\n\nStep 2 of 3 — Choose your <b>project type</b>:`,
+      `<b>Industry:</b> ${escapeHtml(industry)}\n\nStep 2 of 3: Choose a <b>project type</b>.`,
       createProjectTypeKeyboard(indIdx)
     );
     return;
@@ -212,7 +319,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     await editMessage(
       chatId,
       messageId,
-      `<b>Industry:</b> ${escapeHtml(industry)}\n<b>Project Type:</b> ${escapeHtml(projectType)}\n\nStep 3 of 3 — Choose your <b>tech stack</b>:`,
+      `<b>Industry:</b> ${escapeHtml(industry)}\n<b>Project Type:</b> ${escapeHtml(projectType)}\n\nStep 3 of 3: Choose a <b>tech stack</b>.`,
       createTechStackKeyboard(indIdx, typeIdx)
     );
     return;
@@ -241,7 +348,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
 
       await sendMessage(
         chatId,
-        `<b>${CUSTOM_PROMPT_MARKER}</b>\n\n• <b>Industry:</b> ${escapeHtml(industry)}\n• <b>Project Type:</b> ${escapeHtml(projectType)}\n\nReply to this message with your preferred tech stack (e.g., <i>Next.js, Supabase, ESP32</i>), or send /cancel.`,
+        `<b>${CUSTOM_PROMPT_MARKER}</b>\n\n• <b>Industry:</b> ${escapeHtml(industry)}\n• <b>Project Type:</b> ${escapeHtml(projectType)}\n\nReply to this message with your preferred tech stack (for example, <i>Next.js, Supabase, ESP32</i>), or send /cancel.`,
         {
           force_reply: true,
           input_field_placeholder: "e.g., Next.js, Supabase, Python",
@@ -270,7 +377,10 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
       `<b>Selections Complete</b>\n\n• <b>Industry:</b> ${escapeHtml(industry)}\n• <b>Project Type:</b> ${escapeHtml(projectType)}\n• <b>Tech Stack:</b> ${escapeHtml(techStack)}\n\nGenerating your capstone idea...`
     );
 
-    await generateAndSendIdea(chatId, indIdx, typeIdx, techIdx);
+    await generateAndSendIdea(chatId, userId, indIdx, typeIdx, techIdx, {
+      updateId,
+      action: "wizard_generate",
+    });
     return;
   }
 
@@ -290,10 +400,15 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     const indIdx = Number(indRaw);
     const typeIdx = Number(typeRaw);
     const techIdx = Number(techRaw);
+    const previousTitle = extractTitleFromMessage(message.text);
 
     recordGeneration(userId);
-    await answerCallbackQuery(callback.id, "Generating another idea...");
-    await generateAndSendIdea(chatId, indIdx, typeIdx, techIdx);
+    await answerCallbackQuery(callback.id, "Generating a fresh idea...");
+    await generateAndSendIdea(chatId, userId, indIdx, typeIdx, techIdx, {
+      previousTitle,
+      updateId,
+      action: "regenerate",
+    });
     return;
   }
 
@@ -312,12 +427,19 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     const parts = data.split(":");
     const indIdx = Number(parts[1]);
     const typeIdx = Number(parts[2]);
-    const customTech = parts.slice(3).join(":").trim() || "Random";
+    const customTech =
+      sanitizeCustomTech(parts.slice(3).join(":")) || "Random";
     const customIdx = TECH_STACKS.findIndex((t) => t.value === "Custom");
+    const previousTitle = extractTitleFromMessage(message.text);
 
     recordGeneration(userId);
-    await answerCallbackQuery(callback.id, "Generating another idea...");
-    await generateAndSendIdea(chatId, indIdx, typeIdx, customIdx, customTech);
+    await answerCallbackQuery(callback.id, "Generating a fresh idea...");
+    await generateAndSendIdea(chatId, userId, indIdx, typeIdx, customIdx, {
+      customTech,
+      previousTitle,
+      updateId,
+      action: "regenerate_custom",
+    });
     return;
   }
 
@@ -327,7 +449,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     if (!ideaText) {
       await answerCallbackQuery(
         callback.id,
-        "Couldn't read the idea text from this message.",
+        "Could not read the idea text from this message.",
         true
       );
       return;
@@ -344,14 +466,23 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     }
 
     recordGeneration(userId);
-    await answerCallbackQuery(callback.id, "Drafting Chapter 1 proposal...");
+    await answerCallbackQuery(callback.id, "Drafting Chapter 1 starter...");
     await sendChatAction(chatId, "typing");
 
+    const startedAt = Date.now();
     const proposal = await expandCapstoneProposal(ideaText);
+    logAiMetric(
+      "expand_proposal",
+      Date.now() - startedAt,
+      Boolean(proposal),
+      updateId
+    );
+
     if (!proposal) {
+      clearCooldown(userId);
       await sendMessage(
         chatId,
-        "Sorry, I couldn't expand this proposal right now. Please try again."
+        "Could not expand this proposal right now. Please try again."
       );
       return;
     }
@@ -370,7 +501,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     if (!ideaText) {
       await answerCallbackQuery(
         callback.id,
-        "Couldn't read the idea text from this message.",
+        "Could not read the idea text from this message.",
         true
       );
       return;
@@ -390,11 +521,20 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     await answerCallbackQuery(callback.id, "Designing architecture & schema...");
     await sendChatAction(chatId, "typing");
 
+    const startedAt = Date.now();
     const arch = await generateArchitectureAndSchema(ideaText);
+    logAiMetric(
+      "architecture_schema",
+      Date.now() - startedAt,
+      Boolean(arch),
+      updateId
+    );
+
     if (!arch) {
+      clearCooldown(userId);
       await sendMessage(
         chatId,
-        "Sorry, I couldn't generate the architecture right now. Please try again."
+        "Could not generate the architecture right now. Please try again."
       );
       return;
     }
@@ -413,7 +553,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
     if (!ideaText) {
       await answerCallbackQuery(
         callback.id,
-        "Couldn't read the idea text to export.",
+        "Could not read the idea text to export.",
         true
       );
       return;
@@ -427,7 +567,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
       chatId,
       filename,
       markdown,
-      `Here is your capstone idea exported as <code>${escapeHtml(filename)}</code>.`
+      `Exported as <code>${escapeHtml(filename)}</code>.`
     );
     return;
   }
@@ -435,8 +575,12 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<voi
   await answerCallbackQuery(callback.id);
 }
 
-async function handleMessage(message: TelegramMessage): Promise<void> {
+async function handleMessage(
+  message: TelegramMessage,
+  updateId?: number
+): Promise<void> {
   const chatId = message.chat.id;
+  const chatType = message.chat.type;
   const userId = message.from?.id ?? chatId;
   const text = (message.text || "").trim();
 
@@ -448,7 +592,7 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
     pendingCustomTech.delete(userId);
     await sendMessage(
       chatId,
-      "<b>Welcome to Capstone Idea Generator</b>\n\nI'll help you brainstorm thesis-ready IT/CS capstone ideas complete with problem statements, UN SDG alignment, tech stacks, Chapter 1 starters, and DB schemas.\n\nStep 1 of 3 — Select an <b>industry</b> (or send /random for an instant idea):",
+      "<b>Welcome to Capstone Idea Generator</b>\n\nGenerate BSIT and BSCS capstone project ideas with problem statements, UN SDG matches, Chapter 1 starters, and 3NF database schemas.\n\nStep 1 of 3: Select an <b>industry</b>, or send /random for an immediate idea.",
       createIndustryKeyboard()
     );
     return;
@@ -468,11 +612,14 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
     recordGeneration(userId);
     await sendMessage(
       chatId,
-      "Generating a surprise capstone idea for you...",
+      "Generating a random capstone idea...",
       undefined,
       false
     );
-    await generateAndSendIdea(chatId, 0, 0, 0);
+    await generateAndSendIdea(chatId, userId, 0, 0, 0, {
+      updateId,
+      action: "random",
+    });
     return;
   }
 
@@ -480,19 +627,19 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
     await sendMessage(
       chatId,
       [
-        "<b>Capstone Idea Generator — Help</b>",
+        "<b>Capstone Idea Generator Help</b>",
         "",
         "<b>Commands</b>",
-        "• /start — Start the guided 3-step idea wizard",
-        "• /random — Generate an instant random capstone idea",
-        "• /cancel — Cancel custom tech stack input",
-        "• /help — Show this help message",
+        "• /start: Pick an industry, project type, and tech stack",
+        "• /random: Get a random capstone idea right away",
+        "• /cancel: Cancel custom tech stack input",
+        "• /help: Show commands and available actions",
         "",
-        "<b>After an idea is generated, tap:</b>",
-        "• <b>Regenerate</b> — Get a fresh idea with the same filters",
-        "• <b>Expand Proposal</b> — Generate SOP, Objectives, Scope &amp; Limitations",
-        "• <b>Architecture &amp; DB</b> — Get system components, 3NF tables &amp; endpoints",
-        "• <b>Export as .md</b> — Download the idea as a Markdown file",
+        "<b>Buttons under each generated idea</b>",
+        "• <b>Regenerate</b>: Get a new idea with the same filters",
+        "• <b>Expand Proposal</b>: Generate Statement of the Problem, Objectives, Scope, and Limitations",
+        "• <b>Architecture &amp; DB</b>: Generate system components, 3NF tables, and API endpoints",
+        "• <b>Export as .md</b>: Download the output as a Markdown file",
       ].join("\n")
     );
     return;
@@ -504,7 +651,7 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
       chatId,
       hadPending
         ? "Cancelled custom tech stack input. Send /start to begin again."
-        : "Nothing to cancel right now. Send /start to generate a capstone idea or /random for a quick pick."
+        : "Nothing to cancel right now. Send /start to pick your options or /random for an immediate idea."
     );
     return;
   }
@@ -524,13 +671,21 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
       return;
     }
 
+    const customTech = sanitizeCustomTech(text);
+    if (!customTech) {
+      await sendMessage(
+        chatId,
+        "Please enter a valid tech stack (for example, Next.js, Supabase, ESP32), or send /cancel."
+      );
+      return;
+    }
+
     pendingCustomTech.delete(userId);
     recordGeneration(userId);
 
     const { indIdx, typeIdx } = customContext;
     const industry = getOptionValue(INDUSTRIES, indIdx);
     const projectType = getOptionValue(PROJECT_TYPES, typeIdx);
-    const customTech = text.slice(0, 120);
     const customIdx = Math.max(
       0,
       TECH_STACKS.findIndex((t) => t.value === "Custom")
@@ -541,57 +696,84 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
       `<b>Selections Complete</b>\n\n• <b>Industry:</b> ${escapeHtml(industry)}\n• <b>Project Type:</b> ${escapeHtml(projectType)}\n• <b>Tech Stack:</b> ${escapeHtml(customTech)}\n\nGenerating your capstone idea...`
     );
 
-    await generateAndSendIdea(chatId, indIdx, typeIdx, customIdx, customTech);
+    await generateAndSendIdea(chatId, userId, indIdx, typeIdx, customIdx, {
+      customTech,
+      updateId,
+      action: "custom_generate",
+    });
     return;
   }
 
-  // Friendly fallback for unrecognized messages
-  await sendMessage(
-    chatId,
-    "Send /start to pick your industry, project type, and tech stack—or send /random for an instant capstone idea. Use /help to see all commands."
-  );
+  // Only reply to unrecognized plain messages in private chats so group chats stay quiet
+  if (!chatType || chatType === "private") {
+    await sendMessage(
+      chatId,
+      "Send /start to pick your industry, project type, and tech stack, or send /random for an immediate idea. Send /help to see all commands."
+    );
+  }
 }
 
 export async function GET() {
-  return NextResponse.json({
-    ok: true,
-    service: "telegram-ai-capstone-idea-generator",
-    configured: {
-      telegram: Boolean(process.env.TELEGRAM_TOKEN),
-      gemini: Boolean(process.env.GEMINI_API_KEY),
-      webhookSecret: Boolean(process.env.TELEGRAM_WEBHOOK_SECRET),
+  return NextResponse.json(
+    {
+      ok: true,
+      service: "telegram-ai-capstone-idea-generator",
+      configured: {
+        telegram: Boolean(process.env.TELEGRAM_TOKEN),
+        gemini: Boolean(process.env.GEMINI_API_KEY),
+        webhookSecret: Boolean(process.env.TELEGRAM_WEBHOOK_SECRET),
+      },
     },
-  });
+    { headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function POST(req: NextRequest) {
   if (!process.env.TELEGRAM_TOKEN || !process.env.GEMINI_API_KEY) {
     return NextResponse.json(
       { error: "Server configuration error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (webhookSecret) {
     const headerSecret = req.headers.get("x-telegram-bot-api-secret-token");
-    if (headerSecret !== webhookSecret) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!isSecretValid(headerSecret, webhookSecret)) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
     }
+  } else if (
+    process.env.NODE_ENV === "production" &&
+    !warnedMissingWebhookSecret
+  ) {
+    warnedMissingWebhookSecret = true;
+    console.warn(
+      "TELEGRAM_WEBHOOK_SECRET is not set in production. Webhook requests are unauthenticated."
+    );
   }
 
   try {
     const update = (await req.json()) as TelegramUpdate;
 
+    if (isDuplicateUpdate(update.update_id)) {
+      return NextResponse.json(
+        { status: "duplicate" },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
     if (update.callback_query) {
-      await handleCallbackQuery(update.callback_query);
+      await handleCallbackQuery(update.callback_query, update.update_id);
     } else if (update.message) {
-      await handleMessage(update.message);
+      await handleMessage(update.message, update.update_id);
     }
   } catch (error) {
-    // Log but still return 200 so Telegram doesn't infinitely retry bad updates
+    // Log but still return 200 so Telegram does not infinitely retry bad updates
     console.error("Webhook processing error:", error);
   }
 
-  return NextResponse.json({ status: "ok" });
+  return NextResponse.json({ status: "ok" }, { headers: NO_STORE_HEADERS });
 }

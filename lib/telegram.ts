@@ -11,9 +11,14 @@ export type TelegramReplyMarkup =
   | TelegramInlineKeyboardMarkup
   | TelegramForceReplyMarkup;
 
+export interface TelegramChat {
+  id: number;
+  type?: "private" | "group" | "supergroup" | "channel";
+}
+
 export interface TelegramMessage {
   message_id: number;
-  chat: { id: number };
+  chat: TelegramChat;
   from?: { id: number; first_name?: string; username?: string };
   text?: string;
   reply_to_message?: {
@@ -26,7 +31,7 @@ export interface TelegramCallbackQuery {
   id: string;
   from: { id: number; first_name?: string; username?: string };
   message?: {
-    chat: { id: number };
+    chat: TelegramChat;
     message_id: number;
     text?: string;
   };

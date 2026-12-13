@@ -5,6 +5,40 @@ export function escapeHtml(input: string): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * Sanitizes free-text custom tech stack input to strip control characters,
+ * newlines, and XML/HTML angle brackets before embedding in AI prompts.
+ */
+export function sanitizeCustomTech(input: string): string {
+  return input
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+}
+
+/**
+ * Extracts the project title from the first non-empty line of a generated
+ * Telegram idea message so Regenerate can exclude it statelessly.
+ */
+export function extractTitleFromMessage(messageText?: string): string | null {
+  if (!messageText) return null;
+  const firstLine = messageText
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!firstLine) return null;
+  if (
+    firstLine.startsWith("Chapter 1 Proposal Starter") ||
+    firstLine.startsWith("System Architecture")
+  ) {
+    return null;
+  }
+  return firstLine.slice(0, 120);
+}
+
 export interface CapstoneIdea {
   title: string;
   tagline: string;
