@@ -20,11 +20,11 @@ const SITE_URL = (
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "AI Capstone Idea Generator for Telegram | BSIT & BSCS Thesis Tool",
+    default: "AI Capstone Idea Generator for Telegram | BSIT & BSCS",
     template: "%s | AI Capstone Idea Generator",
   },
   description:
-    "Free Telegram bot for BSIT and BSCS students. Generate capstone project ideas, Chapter 1 Statement of the Problem starters, 3NF database schemas, UN SDG alignment, and Markdown exports.",
+    "Free Telegram bot for BSIT and BSCS students. Generate capstone ideas, Chapter 1 Statement of the Problem starters, 3NF database schemas, and Markdown files.",
   keywords: [
     "capstone idea generator",
     "telegram capstone bot",
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: "AI Capstone Idea Generator for Telegram | BSIT & BSCS Thesis Tool",
+    title: "AI Capstone Idea Generator for Telegram | BSIT & BSCS",
     description:
       "Generate BSIT and BSCS capstone project ideas, Chapter 1 proposal starters, 3NF database schemas, and Markdown files right inside Telegram.",
     url: SITE_URL,
