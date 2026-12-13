@@ -11,7 +11,7 @@ export type TelegramReplyMarkup =
   | TelegramInlineKeyboardMarkup
   | TelegramForceReplyMarkup;
 
-export interface TelegramChat {
+interface TelegramChat {
   id: number;
   type?: "private" | "group" | "supergroup" | "channel";
 }
