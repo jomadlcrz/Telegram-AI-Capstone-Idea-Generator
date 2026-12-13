@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/bot.test.ts",
+    "bot:setup": "node scripts/setup-webhook.mjs setup",
+    "bot:info": "node scripts/setup-webhook.mjs info"
   },
   "dependencies": {
     "@google/genai": "^1.33.0",
