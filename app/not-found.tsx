@@ -13,7 +13,7 @@ export default function NotFound() {
     <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-6 text-zinc-100 font-sans">
       <main className="w-full max-w-md text-center">
         <p className="font-mono text-xs font-semibold text-sky-400">404</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-zinc-100">
           Page not found
         </h1>
         <p className="mt-3 text-sm leading-6 text-zinc-400">

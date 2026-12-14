@@ -179,7 +179,7 @@ export default function Home() {
         <header className="flex items-center justify-between border-b border-zinc-800/80 pb-6">
           <a
             href="#main-content"
-            className="rounded-md py-2 text-sm font-semibold tracking-tight text-white"
+            className="rounded-md py-2 text-sm font-semibold tracking-tight text-zinc-100"
           >
             AI Capstone Idea Generator
           </a>
@@ -187,23 +187,23 @@ export default function Home() {
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-6 text-xs font-medium text-zinc-300 sm:flex"
+            className="hidden items-center gap-6 text-xs font-medium text-zinc-400 sm:flex"
           >
             <a
               href="#how-it-works"
-              className="rounded-md py-2 transition-colors hover:text-white"
+              className="rounded-md py-2 transition-colors hover:text-zinc-100"
             >
               How It Works
             </a>
             <a
               href="#categories"
-              className="rounded-md py-2 transition-colors hover:text-white"
+              className="rounded-md py-2 transition-colors hover:text-zinc-100"
             >
               Categories
             </a>
             <a
               href="#faq"
-              className="rounded-md py-2 transition-colors hover:text-white"
+              className="rounded-md py-2 transition-colors hover:text-zinc-100"
             >
               FAQ
             </a>
@@ -211,7 +211,7 @@ export default function Home() {
               href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-md py-2 transition-colors hover:text-white"
+              className="rounded-md py-2 transition-colors hover:text-zinc-100"
             >
               GitHub
               <span className="sr-only"> (opens in a new tab)</span>
@@ -220,13 +220,13 @@ export default function Home() {
 
           {/* Mobile Menu (zero-JS accessible disclosure) */}
           <details className="group relative sm:hidden">
-            <summary className="flex min-h-11 cursor-pointer select-none list-none items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-white [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer select-none list-none items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
               <span>Menu</span>
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
                 fill="none"
-                className="h-3.5 w-3.5 text-zinc-300 transition-transform group-open:rotate-90"
+                className="h-3.5 w-3.5 text-zinc-400 transition-transform group-open:rotate-90"
               >
                 <path
                   d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
@@ -242,19 +242,19 @@ export default function Home() {
             >
               <a
                 href="#how-it-works"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
               >
                 How It Works
               </a>
               <a
                 href="#categories"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
               >
                 Categories
               </a>
               <a
                 href="#faq"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
               >
                 FAQ
               </a>
@@ -262,7 +262,7 @@ export default function Home() {
                 href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
               >
                 GitHub
                 <span className="sr-only"> (opens in a new tab)</span>
@@ -272,76 +272,54 @@ export default function Home() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="focus:outline-none">
-          {/* Hero */}
+          {/* Centered Hero */}
           <section
             aria-labelledby="hero-heading"
-            className="mt-14 grid gap-12 lg:grid-cols-12 lg:items-start"
+            className="mx-auto mt-16 max-w-4xl text-center sm:mt-24"
           >
-            <div className="lg:col-span-6">
-              <h1
-                id="hero-heading"
-                className="text-4xl font-semibold tracking-tight text-white sm:text-5xl sm:leading-[1.08]"
+            <h1
+              id="hero-heading"
+              className="mx-auto max-w-3xl text-4xl font-semibold tracking-tight text-zinc-100 sm:text-6xl sm:leading-[1.06]"
+            >
+              AI Capstone Idea Generator for Telegram
+            </h1>
+
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
+              Generate BSIT and BSCS capstone project ideas in Telegram. Pick
+              your industry, project type, and tech stack to get structured
+              briefs with problem statements, UN SDG matches, Chapter 1
+              starters, 3NF database schemas, and Markdown files.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href={telegramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
               >
-                AI Capstone Idea Generator for Telegram
-              </h1>
-
-              <p className="mt-5 max-w-[54ch] text-base leading-7 text-zinc-400">
-                Generate BSIT and BSCS capstone project ideas in Telegram. Pick
-                your industry, project type, and tech stack to get structured
-                briefs with problem statements, UN SDG matches, Chapter 1
-                starters, 3NF database schemas, and Markdown files.
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <a
-                  href={telegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
-                >
-                  {botUsername
-                    ? "Open Bot in Telegram"
-                    : "View Setup on GitHub"}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-                <a
-                  href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-100 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
-                >
-                  Source Code
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              </div>
-
-              {/* Bot Commands */}
-              <div className="mt-10 border-t border-zinc-800/80 pt-6">
-                <h2 className="text-xs font-medium text-zinc-400">
-                  Telegram Commands
-                </h2>
-                <dl className="mt-3 space-y-2.5 text-sm">
-                  {commands.map((item) => (
-                    <div
-                      key={item.cmd}
-                      className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4"
-                    >
-                      <dt className="font-mono text-xs font-semibold text-sky-400 sm:w-20">
-                        {item.cmd}
-                      </dt>
-                      <dd className="text-zinc-300">{item.desc}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
+                {botUsername
+                  ? "Open Bot in Telegram"
+                  : "View Setup on GitHub"}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              <a
+                href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/70 px-6 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
+              >
+                Source Code
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
             </div>
 
-            {/* YouTube Embedded Walkthrough Player */}
+            {/* Centered YouTube Walkthrough */}
             <aside
               aria-label="Telegram bot walkthrough video"
-              className="lg:col-span-6"
+              className="mt-12 sm:mt-16"
             >
-              <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+              <div className="overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-950 shadow-2xl shadow-black/50">
                 <iframe
                   src="https://www.youtube-nocookie.com/embed/ou5it8VAUCs?rel=0&modestbranding=1"
                   title="AI Capstone Idea Generator for Telegram Walkthrough"
@@ -353,28 +331,47 @@ export default function Home() {
                 />
               </div>
             </aside>
+
+            {/* Bot Commands Strip */}
+            <div className="mt-10 border-t border-zinc-800/80 pt-8 text-left">
+              <h2 className="text-center font-mono text-xs font-medium uppercase tracking-wider text-zinc-400">
+                Telegram Commands
+              </h2>
+              <dl className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {commands.map((item) => (
+                  <div key={item.cmd} className="space-y-1">
+                    <dt className="font-mono text-xs font-semibold text-sky-400">
+                      {item.cmd}
+                    </dt>
+                    <dd className="text-xs leading-5 text-zinc-400">
+                      {item.desc}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </section>
 
-          {/* How It Works (Open 3-step sequence — no generic SaaS cards) */}
+          {/* How It Works */}
           <section
             id="how-it-works"
             aria-labelledby="how-heading"
-            className="mt-20 border-t border-zinc-800/80 pt-14"
+            className="mt-24 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
           >
             <h2
               id="how-heading"
-              className="text-xl font-semibold tracking-tight text-white"
+              className="mx-auto max-w-2xl text-center text-3xl font-semibold tracking-tight text-zinc-100 sm:text-4xl"
             >
               How to Generate a Capstone Idea
             </h2>
 
-            <ol className="mt-8 grid gap-10 md:grid-cols-3">
+            <ol className="mx-auto mt-14 grid max-w-5xl gap-10 md:grid-cols-3">
               {HOW_TO_STEPS.map((step, index) => (
-                <li key={step.name} className="space-y-2">
+                <li key={step.name} className="space-y-2.5">
                   <span className="font-mono text-xs font-semibold text-sky-400">
                     Step {index + 1}
                   </span>
-                  <h3 className="text-base font-semibold text-white">
+                  <h3 className="text-base font-semibold text-zinc-100">
                     {step.name}
                   </h3>
                   <p className="text-sm leading-6 text-zinc-400">{step.text}</p>
@@ -387,19 +384,21 @@ export default function Home() {
           <section
             id="categories"
             aria-labelledby="categories-heading"
-            className="mt-20 border-t border-zinc-800/80 pt-14"
+            className="mt-24 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
           >
             <h2
               id="categories-heading"
-              className="text-xl font-semibold tracking-tight text-white"
+              className="mx-auto max-w-2xl text-center text-3xl font-semibold tracking-tight text-zinc-100 sm:text-4xl"
             >
               Supported Industries, Project Types &amp; Tech Stacks
             </h2>
 
-            <div className="mt-6 divide-y divide-zinc-800/80 rounded-2xl border border-zinc-800/80 bg-zinc-900/30">
-              <div className="grid gap-4 p-5 sm:grid-cols-12 sm:items-start sm:p-6">
+            <div className="mx-auto mt-12 max-w-4xl divide-y divide-zinc-800/80 border-y border-zinc-800/80">
+              <div className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start">
                 <div className="sm:col-span-3">
-                  <h3 className="text-sm font-medium text-white">Industries</h3>
+                  <h3 className="text-sm font-medium text-zinc-100">
+                    Industries
+                  </h3>
                   <p className="mt-0.5 font-mono text-xs text-zinc-400">
                     {industryList.length} options
                   </p>
@@ -408,7 +407,7 @@ export default function Home() {
                   {industryList.map((item) => (
                     <li
                       key={item}
-                      className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
+                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
                     >
                       {item}
                     </li>
@@ -416,9 +415,9 @@ export default function Home() {
                 </ul>
               </div>
 
-              <div className="grid gap-4 p-5 sm:grid-cols-12 sm:items-start sm:p-6">
+              <div className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start">
                 <div className="sm:col-span-3">
-                  <h3 className="text-sm font-medium text-white">
+                  <h3 className="text-sm font-medium text-zinc-100">
                     Project Types
                   </h3>
                   <p className="mt-0.5 font-mono text-xs text-zinc-400">
@@ -429,7 +428,7 @@ export default function Home() {
                   {projectTypeList.map((item) => (
                     <li
                       key={item}
-                      className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
+                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
                     >
                       {item}
                     </li>
@@ -437,9 +436,9 @@ export default function Home() {
                 </ul>
               </div>
 
-              <div className="grid gap-4 p-5 sm:grid-cols-12 sm:items-start sm:p-6">
+              <div className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start">
                 <div className="sm:col-span-3">
-                  <h3 className="text-sm font-medium text-white">
+                  <h3 className="text-sm font-medium text-zinc-100">
                     Tech Stacks
                   </h3>
                   <p className="mt-0.5 font-mono text-xs text-zinc-400">
@@ -450,7 +449,7 @@ export default function Home() {
                   {techStackList.map((item) => (
                     <li
                       key={item}
-                      className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
+                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
                     >
                       {item}
                     </li>
@@ -467,30 +466,34 @@ export default function Home() {
           <section
             id="faq"
             aria-labelledby="faq-heading"
-            className="mt-20 border-t border-zinc-800/80 pt-14"
+            className="mt-24 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
           >
             <h2
               id="faq-heading"
-              className="text-xl font-semibold tracking-tight text-white"
+              className="mx-auto max-w-2xl text-center text-3xl font-semibold tracking-tight text-zinc-100 sm:text-4xl"
             >
               Frequently Asked Questions
             </h2>
-            <div className="mt-6 space-y-3">
+            <div className="mx-auto mt-12 max-w-3xl divide-y divide-zinc-800/80 border-b border-zinc-800/80">
               {FAQS.map((faq) => (
-                <details
-                  key={faq.question}
-                  className="group rounded-2xl border border-zinc-800 bg-zinc-900/40 px-5 py-4 transition-colors hover:border-zinc-700"
-                >
-                  <summary className="flex cursor-pointer select-none list-none items-center justify-between gap-3 py-1 text-sm font-medium text-white [&::-webkit-details-marker]:hidden">
+                <details key={faq.question} className="group">
+                  <summary className="flex w-full cursor-pointer select-none list-none items-center justify-between gap-4 py-6 text-base font-medium text-zinc-200 transition-colors hover:text-zinc-100 sm:text-lg [&::-webkit-details-marker]:hidden">
                     <span>{faq.question}</span>
-                    <span
+                    <svg
                       aria-hidden="true"
-                      className="font-mono text-sky-400 transition-transform group-open:rotate-45"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="h-5 w-5 shrink-0 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-200 group-open:rotate-45 group-open:text-zinc-200"
                     >
-                      +
-                    </span>
+                      <path
+                        d="M10 4v12M4 10h12"
+                        stroke="currentColor"
+                        strokeWidth="1.25"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   </summary>
-                  <p className="mt-3 max-w-3xl text-sm leading-6 text-zinc-300">
+                  <p className="max-w-2xl pb-6 pr-8 text-sm leading-7 text-zinc-400">
                     {faq.answer}
                   </p>
                 </details>
@@ -508,7 +511,7 @@ export default function Home() {
               href="https://github.com/jomadlcrz"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-sm py-1 text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-white"
+              className="rounded-sm py-1 text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100"
             >
               jomadlcrz
               <span className="sr-only"> (opens in a new tab)</span>
