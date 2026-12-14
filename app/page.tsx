@@ -220,7 +220,7 @@ export default function Home() {
                   />
                 </svg>
               </summary>
-              <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md">
+              <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-zinc-800/80 bg-zinc-950 p-2 shadow-2xl shadow-black/80">
                 <ul className="space-y-1">
                   {commands.map((item) => (
                     <li
@@ -290,7 +290,7 @@ export default function Home() {
                 aria-hidden="true"
                 viewBox="0 0 16 16"
                 fill="none"
-                className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-open:rotate-90"
+                className="h-3.5 w-3.5 text-zinc-400 group-open:hidden"
               >
                 <path
                   d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
@@ -299,10 +299,23 @@ export default function Home() {
                   strokeLinecap="round"
                 />
               </svg>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="hidden h-3.5 w-3.5 text-zinc-200 group-open:block"
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
             </summary>
             <nav
               aria-label="Mobile navigation"
-              className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md"
+              className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-zinc-800/80 bg-zinc-950 p-2 shadow-2xl shadow-black/80"
             >
               <a
                 href="#how-it-works"
