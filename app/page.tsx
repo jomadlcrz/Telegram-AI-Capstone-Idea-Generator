@@ -390,7 +390,7 @@ export default function Home() {
               id="categories-heading"
               className="mx-auto max-w-2xl text-center text-3xl font-semibold tracking-tight text-zinc-100 sm:text-4xl"
             >
-              Supported Industries, Project Types &amp; Tech Stacks
+              Supported Capstone Categories
             </h2>
 
             <div className="mx-auto mt-12 max-w-4xl divide-y divide-zinc-800/80 border-y border-zinc-800/80">
