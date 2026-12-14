@@ -10,11 +10,12 @@ A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`
 - **Post-Generation Actions:**
   - `Regenerate`: Get a fresh idea with the same filters
   - `Refine Idea`: Adjust the current idea using your own feedback (for example, simplifying scope or changing the target setting)
+  - `Save Idea`: Bookmark any brief so you can revisit, expand, refine, or export it later with `/saved`
   - `Expand Proposal`: Draft Statement of the Problem, General and Specific Objectives, Scope and Limitations, and Significance of the Study
   - `Architecture & DB`: Generate system components, 3NF database tables, and core API endpoints
   - `Export as .md`: Download any brief, proposal, or schema as a Markdown file in Telegram
-- **Quick Commands:** `/start`, `/random`, `/help`, `/cancel`.
-- **Reliability & Security:** Constant-time (`timingSafeEqual`) webhook secret verification, `update_id` deduplication, 15-second per-user AI cooldown (refunded automatically if Gemini fails), 22-second AI timeout with transient retry, prompt-injection sanitization, group-chat spam protection, 256 KB webhook body cap, and HTTP security headers.
+- **Quick Commands:** `/start`, `/random`, `/saved`, `/help`, `/cancel`.
+- **Reliability, Database & Security:** Optional **Turso (libSQL / SQLite)** persistence (`@libsql/client`) with automatic in-memory fallback for global 15-second cooldowns, daily per-user AI quotas (`DAILY_AI_LIMIT`, refunded on Gemini failure), `update_id` deduplication, persistent multi-step state, cross-session anti-repetition, and `/saved` bookmarks. Also includes constant-time (`timingSafeEqual`) webhook auth, fail-closed production auth (`503`), 22-second Gemini timeout/retry budget, prompt-injection sanitization, group-chat spam protection, 256 KB body cap, and HTTP security headers.
 - **SEO & WCAG 2.1 AA Landing Page:** Includes `robots.txt`, `sitemap.xml`, `SoftwareApplication` / `HowTo` / `FAQPage` / `VideoObject` JSON-LD, accessible mobile menu, and 0 KB client JS.
 
 ## Tech Stack
@@ -42,6 +43,15 @@ GEMINI_API_KEY=your_gemini_api_key
 TELEGRAM_WEBHOOK_SECRET=your_random_webhook_secret
 NEXT_PUBLIC_TELEGRAM_BOT_USERNAME=your_bot_username
 NEXT_PUBLIC_SITE_URL=https://your-app.vercel.app
+TURSO_DATABASE_URL=libsql://your-db-your-org.turso.io
+TURSO_AUTH_TOKEN=your_turso_auth_token
+DAILY_AI_LIMIT=25
+```
+
+If using Turso, initialize the 3NF schema once:
+
+```bash
+npm run db:init
 ```
 
 ### 3. Run locally
@@ -87,6 +97,8 @@ npm test
 - `lib/telegram.ts`: Telegram Bot API client (`HTML` mode, plain-text fallback, timeouts, `answerCallbackQuery`, `sendChatAction`, `sendDocument`)
 - `lib/gemini.ts`: Singleton Gemini client with safety settings, total-budget retry/timeout, prompt-injection hardening, anti-repetition engine, and idea refinement
 - `lib/formatters.ts`: HTML formatters, input/title sanitizers, AI payload validators, title extractor, and Markdown export builder
+- `lib/db.ts` & `lib/bot-store.ts`: Turso (`@libsql/client`) singleton and repository layer with automatic in-memory fallback for quotas, deduplication, pending inputs, history, and `/saved` bookmarks
+- `db/schema.sql` & `scripts/init-db.mjs`: 3NF SQLite/libSQL schema and one-command initializer (`npm run db:init`)
 - `scripts/setup-webhook.mjs`: One-command Telegram webhook and command menu setup
 - `tests/bot.test.ts`: Unit tests for keyboards, HTML escaping, sanitization, title extraction, and Markdown export
 - `app/page.tsx`, `app/not-found.tsx`, `app/robots.ts`, `app/sitemap.ts`: SEO-optimized, WCAG 2.1 AA landing page and crawl routes

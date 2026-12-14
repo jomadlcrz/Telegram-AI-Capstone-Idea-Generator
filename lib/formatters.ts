@@ -75,6 +75,67 @@ export function sanitizeIdeaTitle(input: unknown): string {
     .slice(0, 100);
 }
 
+const TITLE_STOPWORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "app",
+  "application",
+  "based",
+  "for",
+  "in",
+  "of",
+  "on",
+  "platform",
+  "project",
+  "system",
+  "the",
+  "to",
+  "tool",
+  "with",
+]);
+
+function extractTitleTokens(title: string): Set<string> {
+  return new Set(
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !TITLE_STOPWORDS.has(w))
+  );
+}
+
+/**
+ * Detects exact or near-duplicate capstone titles using normalized token overlap.
+ */
+export function isDuplicateIdeaTitle(
+  candidate: string,
+  existingTitles: string[]
+): boolean {
+  const normCandidate = candidate.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (!normCandidate) return false;
+  const candTokens = extractTitleTokens(candidate);
+
+  for (const prev of existingTitles) {
+    const normPrev = prev.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (!normPrev) continue;
+    if (normCandidate === normPrev) return true;
+
+    const prevTokens = extractTitleTokens(prev);
+    if (candTokens.size === 0 || prevTokens.size === 0) continue;
+
+    let overlap = 0;
+    for (const token of candTokens) {
+      if (prevTokens.has(token)) overlap++;
+    }
+    const minSize = Math.min(candTokens.size, prevTokens.size);
+    if (minSize >= 2 && overlap / minSize >= 0.6) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function validateAndNormalizeIdea(raw: unknown): CapstoneIdea | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;

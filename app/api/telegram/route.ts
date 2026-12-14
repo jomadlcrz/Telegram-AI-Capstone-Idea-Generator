@@ -1,6 +1,25 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  type QuotaResult,
+  checkAndMarkDuplicateUpdate,
+  checkAndReserveQuota,
+  clearPendingInputs,
+  deleteSavedIdea,
+  getExcludedTitles,
+  getPendingCustomTech,
+  getPendingRefinement,
+  getRecentIndustries,
+  getSavedIdea,
+  listSavedIdeas,
+  recordGeneratedIdea,
+  refundQuota,
+  saveIdea,
+  saveIdeaFromMessage,
+  setPendingCustomTech,
+  setPendingRefinement,
+} from "@/lib/bot-store";
+import {
   INDUSTRIES,
   PROJECT_TYPES,
   TECH_STACKS,
@@ -8,9 +27,12 @@ import {
   createIdeaActionsKeyboard,
   createIndustryKeyboard,
   createProjectTypeKeyboard,
+  createSavedIdeaViewKeyboard,
+  createSavedIdeasKeyboard,
   createTechStackKeyboard,
   getOptionValue,
 } from "@/lib/capstone-options";
+import { isDatabaseConfigured, pingDatabase } from "@/lib/db";
 import {
   buildExportMarkdown,
   expandCapstoneProposal,
@@ -39,98 +61,17 @@ import {
 export const maxDuration = 30;
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
-
-/**
- * Lightweight fallback map for users who type a custom tech stack directly
- * without using Telegram's reply-to prompt. Primary state is stateless via
- * callback_data and force_reply message text so serverless cold starts never lose it.
- */
-const CUSTOM_TECH_TTL_MS = 10 * 60_000;
-const pendingCustomTech = new Map<
-  number,
-  { indIdx: number; typeIdx: number; createdAt: number }
->();
-
-const pendingRefinement = new Map<
-  number,
-  { ideaText: string; createdAt: number }
->();
-
 const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
-
-function setPendingRefinement(userId: number, ideaText: string): void {
-  const now = Date.now();
-  pendingRefinement.set(userId, {
-    ideaText: ideaText.slice(0, 3500),
-    createdAt: now,
-  });
-
-  if (pendingRefinement.size > 500) {
-    for (const [uid, entry] of pendingRefinement) {
-      if (now - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
-        pendingRefinement.delete(uid);
-      }
-    }
-  }
-}
-
-function getPendingRefinement(userId: number): string | undefined {
-  const entry = pendingRefinement.get(userId);
-  if (!entry) return undefined;
-  if (Date.now() - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
-    pendingRefinement.delete(userId);
-    return undefined;
-  }
-  return entry.ideaText;
-}
-
-function clearPendingInputs(userId: number): boolean {
-  const hadCustom = pendingCustomTech.delete(userId);
-  const hadRefine = pendingRefinement.delete(userId);
-  return hadCustom || hadRefine;
-}
-
-function setPendingCustomTech(
-  userId: number,
-  indIdx: number,
-  typeIdx: number
-): void {
-  const now = Date.now();
-  pendingCustomTech.set(userId, { indIdx, typeIdx, createdAt: now });
-
-  if (pendingCustomTech.size > 500) {
-    for (const [uid, entry] of pendingCustomTech) {
-      if (now - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
-        pendingCustomTech.delete(uid);
-      }
-    }
-  }
-}
-
-function getPendingCustomTech(
-  userId: number
-): { indIdx: number; typeIdx: number } | undefined {
-  const entry = pendingCustomTech.get(userId);
-  if (!entry) return undefined;
-  if (Date.now() - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
-    pendingCustomTech.delete(userId);
-    return undefined;
-  }
-  return { indIdx: entry.indIdx, typeIdx: entry.typeIdx };
-}
-
-const AI_COOLDOWN_MS = 15_000;
-const lastGenerationAt = new Map<number, number>();
-
-const UPDATE_DEDUP_TTL_MS = 5 * 60_000;
-const processedUpdates = new Map<number, number>();
-
-const MAX_RECENT_TITLES_PER_USER = 8;
-const recentTitlesByUser = new Map<number, string[]>();
-
 const CUSTOM_PROMPT_MARKER = "Custom Tech Stack";
 const REFINE_PROMPT_MARKER = "Refine Capstone Idea";
 const TYPING_REFRESH_MS = 4_500;
+
+function formatQuotaDeniedMessage(quota: Extract<QuotaResult, { allowed: false }>): string {
+  if (quota.reason === "daily_limit") {
+    return `You reached today's limit of ${quota.dailyLimit ?? 25} AI requests. Your quota resets at 00:00 UTC.`;
+  }
+  return `Please wait ${quota.retryAfterSeconds ?? 15}s before making another AI request.`;
+}
 
 async function withTypingIndicator<T>(
   chatId: number,
@@ -154,79 +95,6 @@ function isSecretValid(provided: string | null, expected: string): boolean {
   const b = Buffer.from(expected, "utf8");
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
-}
-
-function isDuplicateUpdate(updateId?: number): boolean {
-  if (typeof updateId !== "number") return false;
-  const now = Date.now();
-  const seenAt = processedUpdates.get(updateId);
-  if (seenAt !== undefined && now - seenAt < UPDATE_DEDUP_TTL_MS) {
-    return true;
-  }
-
-  processedUpdates.set(updateId, now);
-  if (processedUpdates.size > 2000) {
-    for (const [id, ts] of processedUpdates) {
-      if (now - ts >= UPDATE_DEDUP_TTL_MS) {
-        processedUpdates.delete(id);
-      }
-    }
-  }
-  return false;
-}
-
-function getCooldownRemainingSeconds(userId: number): number {
-  const now = Date.now();
-  const last = lastGenerationAt.get(userId);
-  if (last !== undefined) {
-    const elapsed = now - last;
-    if (elapsed < AI_COOLDOWN_MS) {
-      return Math.ceil((AI_COOLDOWN_MS - elapsed) / 1000);
-    }
-  }
-  return 0;
-}
-
-function recordGeneration(userId: number): void {
-  const now = Date.now();
-  lastGenerationAt.set(userId, now);
-
-  if (lastGenerationAt.size > 1000) {
-    for (const [uid, ts] of lastGenerationAt) {
-      if (now - ts >= AI_COOLDOWN_MS) {
-        lastGenerationAt.delete(uid);
-      }
-    }
-  }
-}
-
-function clearCooldown(userId: number): void {
-  lastGenerationAt.delete(userId);
-}
-
-function getExcludedTitles(userId: number, extraTitle?: string | null): string[] {
-  const recent = recentTitlesByUser.get(userId) || [];
-  const combined = new Set<string>(recent);
-  if (extraTitle) combined.add(extraTitle);
-  return [...combined].slice(-MAX_RECENT_TITLES_PER_USER);
-}
-
-function rememberTitle(userId: number, title: string): void {
-  const clean = title.trim();
-  if (!clean) return;
-
-  const existing = recentTitlesByUser.get(userId) || [];
-  const updated = [...existing.filter((t) => t !== clean), clean].slice(
-    -MAX_RECENT_TITLES_PER_USER
-  );
-  recentTitlesByUser.set(userId, updated);
-
-  if (recentTitlesByUser.size > 500) {
-    const oldestKey = recentTitlesByUser.keys().next().value;
-    if (oldestKey !== undefined) {
-      recentTitlesByUser.delete(oldestKey);
-    }
-  }
 }
 
 function logAiMetric(
@@ -287,6 +155,58 @@ function parseRefinePromptContext(replyText?: string): string | null {
   return extracted || null;
 }
 
+const COMPATIBLE_STACKS_BY_TYPE: Record<string, string[]> = {
+  "Web App": [
+    "React / Next.js",
+    "JavaScript / Node.js",
+    "Python / Django",
+    "Python / FastAPI",
+    "Python / Flask",
+    "PHP / Laravel",
+    "Java / Spring",
+    "C# / .NET",
+  ],
+  "Mobile App": ["Mobile (Flutter)", "Mobile (React Native)"],
+  "Web + Mobile System": [
+    "React / Next.js",
+    "Mobile (Flutter)",
+    "Mobile (React Native)",
+    "JavaScript / Node.js",
+    "Python / FastAPI",
+    "PHP / Laravel",
+  ],
+  "Desktop App": ["C# / .NET", "Java / Spring", "Python / FastAPI", "JavaScript / Node.js"],
+  "IoT App": ["Arduino / ESP32 (IoT)", "Python / FastAPI", "JavaScript / Node.js"],
+  "AI App": ["AI / ML (Python)", "Python / FastAPI", "Python / Flask"],
+  "Data App": ["AI / ML (Python)", "Python / FastAPI", "Python / Django", "React / Next.js"],
+  "Game / Gamified App": ["Unity / C# (Game / AR)", "React / Next.js", "Mobile (Flutter)"],
+  "Chatbot / Automation": ["JavaScript / Node.js", "Python / FastAPI", "Python / Flask"],
+  "AR / VR App": ["Unity / C# (Game / AR)"],
+};
+
+function pickCompatibleTechStack(projectType: string): string {
+  const compatible = COMPATIBLE_STACKS_BY_TYPE[projectType];
+  if (compatible && compatible.length > 0) {
+    return compatible[Math.floor(Math.random() * compatible.length)];
+  }
+  return pickConcreteOption(TECH_STACKS);
+}
+
+function pickConcreteOption(
+  list: Array<{ value: string }>,
+  excludeValues: string[] = []
+): string {
+  const excluded = new Set(["Random", "Custom", ...excludeValues]);
+  const preferred = list
+    .map((item) => item.value)
+    .filter((v) => !excluded.has(v));
+  const pool =
+    preferred.length > 0
+      ? preferred
+      : list.map((i) => i.value).filter((v) => v !== "Random" && v !== "Custom");
+  return pool[Math.floor(Math.random() * pool.length)] || "Education";
+}
+
 async function generateAndSendIdea(
   chatId: number,
   userId: number,
@@ -300,10 +220,29 @@ async function generateAndSendIdea(
     action?: string;
   }
 ): Promise<void> {
-  const industry = getOptionValue(INDUSTRIES, indIdx);
-  const projectType = getOptionValue(PROJECT_TYPES, typeIdx);
-  const techStack = options?.customTech || getOptionValue(TECH_STACKS, techIdx);
-  const excludeTitles = getExcludedTitles(userId, options?.previousTitle);
+  const rawIndustry = getOptionValue(INDUSTRIES, indIdx);
+  const rawProjectType = getOptionValue(PROJECT_TYPES, typeIdx);
+  const rawTechStack =
+    options?.customTech || getOptionValue(TECH_STACKS, techIdx);
+
+  const [excludeTitles, recentIndustries] = await Promise.all([
+    getExcludedTitles(userId, options?.previousTitle),
+    rawIndustry === "Random" ? getRecentIndustries(userId, 5) : Promise.resolve([]),
+  ]);
+
+  const industry =
+    rawIndustry === "Random"
+      ? pickConcreteOption(INDUSTRIES, recentIndustries)
+      : rawIndustry;
+  const projectType =
+    rawProjectType === "Random"
+      ? pickConcreteOption(PROJECT_TYPES)
+      : rawProjectType;
+  const techStack =
+    rawTechStack === "Random"
+      ? pickCompatibleTechStack(projectType)
+      : rawTechStack;
+  const action = options?.action || "generate_idea";
 
   const startedAt = Date.now();
   const idea = await withTypingIndicator(chatId, () =>
@@ -312,14 +251,14 @@ async function generateAndSendIdea(
     })
   );
   logAiMetric(
-    options?.action || "generate_idea",
+    action,
     Date.now() - startedAt,
     Boolean(idea),
     options?.updateId
   );
 
   if (!idea) {
-    clearCooldown(userId);
+    await refundQuota(userId);
     await sendMessage(
       chatId,
       "Could not generate an idea right now. Please try again."
@@ -327,12 +266,27 @@ async function generateAndSendIdea(
     return;
   }
 
-  rememberTitle(userId, idea.title);
+  const html = formatCapstoneIdeaHtml(idea);
+  const ideaId = await recordGeneratedIdea({
+    userId,
+    action,
+    industry,
+    projectType,
+    techStack,
+    title: idea.title,
+    bodyText: html,
+  });
 
   await sendMessage(
     chatId,
-    formatCapstoneIdeaHtml(idea),
-    createIdeaActionsKeyboard(indIdx, typeIdx, techIdx, options?.customTech)
+    html,
+    createIdeaActionsKeyboard(
+      indIdx,
+      typeIdx,
+      techIdx,
+      options?.customTech,
+      ideaId
+    )
   );
 }
 
@@ -354,7 +308,7 @@ async function handleCallbackQuery(
 
   // Back to Industry selection
   if (data === "b:i") {
-    clearPendingInputs(userId);
+    await clearPendingInputs(userId);
     await answerCallbackQuery(callback.id);
     await editMessage(
       chatId,
@@ -367,7 +321,7 @@ async function handleCallbackQuery(
 
   // Start Over (send a fresh message so previous ideas stay visible)
   if (data === "s") {
-    clearPendingInputs(userId);
+    await clearPendingInputs(userId);
     await answerCallbackQuery(callback.id);
     await sendMessage(
       chatId,
@@ -379,7 +333,7 @@ async function handleCallbackQuery(
 
   // Back to Project Type selection: b:p:<indIdx>
   if (data.startsWith("b:p:")) {
-    clearPendingInputs(userId);
+    await clearPendingInputs(userId);
     const indIdx = Number(data.split(":")[2]);
     const industry = getOptionValue(INDUSTRIES, indIdx);
     await answerCallbackQuery(callback.id);
@@ -394,7 +348,7 @@ async function handleCallbackQuery(
 
   // Step 1 selected: i:<indIdx>
   if (data.startsWith("i:")) {
-    clearPendingInputs(userId);
+    await clearPendingInputs(userId);
     const indIdx = Number(data.split(":")[1]);
     const industry = getOptionValue(INDUSTRIES, indIdx);
     await answerCallbackQuery(callback.id);
@@ -409,7 +363,7 @@ async function handleCallbackQuery(
 
   // Step 2 selected: p:<indIdx>:<typeIdx>
   if (data.startsWith("p:")) {
-    clearPendingInputs(userId);
+    await clearPendingInputs(userId);
     const [, indRaw, typeRaw] = data.split(":");
     const indIdx = Number(indRaw);
     const typeIdx = Number(typeRaw);
@@ -438,8 +392,7 @@ async function handleCallbackQuery(
     const techStack = getOptionValue(TECH_STACKS, techIdx);
 
     if (techStack === "Custom") {
-      pendingRefinement.delete(userId);
-      setPendingCustomTech(userId, indIdx, typeIdx);
+      await setPendingCustomTech(userId, indIdx, typeIdx);
       await answerCallbackQuery(callback.id, "Enter your custom tech stack");
 
       await editMessage(
@@ -461,17 +414,12 @@ async function handleCallbackQuery(
       return;
     }
 
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await answerCallbackQuery(
-        callback.id,
-        `Please wait ${remaining}s before generating another request.`,
-        true
-      );
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await answerCallbackQuery(callback.id, formatQuotaDeniedMessage(quota), true);
       return;
     }
 
-    recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Generating your capstone idea...");
     await editMessage(
       chatId,
@@ -488,13 +436,9 @@ async function handleCallbackQuery(
 
   // Regenerate with preset tech stack: r:<indIdx>:<typeIdx>:<techIdx>
   if (data.startsWith("r:")) {
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await answerCallbackQuery(
-        callback.id,
-        `Please wait ${remaining}s before generating another idea.`,
-        true
-      );
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await answerCallbackQuery(callback.id, formatQuotaDeniedMessage(quota), true);
       return;
     }
 
@@ -504,7 +448,6 @@ async function handleCallbackQuery(
     const techIdx = Number(techRaw);
     const previousTitle = extractTitleFromMessage(message.text);
 
-    recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Generating a fresh idea...");
     await generateAndSendIdea(chatId, userId, indIdx, typeIdx, techIdx, {
       previousTitle,
@@ -516,13 +459,9 @@ async function handleCallbackQuery(
 
   // Regenerate with custom tech stack: rc:<indIdx>:<typeIdx>:<customTech>
   if (data.startsWith("rc:")) {
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await answerCallbackQuery(
-        callback.id,
-        `Please wait ${remaining}s before generating another idea.`,
-        true
-      );
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await answerCallbackQuery(callback.id, formatQuotaDeniedMessage(quota), true);
       return;
     }
 
@@ -534,7 +473,6 @@ async function handleCallbackQuery(
     const customIdx = TECH_STACKS.findIndex((t) => t.value === "Custom");
     const previousTitle = extractTitleFromMessage(message.text);
 
-    recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Generating a fresh idea...");
     await generateAndSendIdea(chatId, userId, indIdx, typeIdx, customIdx, {
       customTech,
@@ -557,17 +495,12 @@ async function handleCallbackQuery(
       return;
     }
 
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await answerCallbackQuery(
-        callback.id,
-        `Please wait ${remaining}s before making another AI request.`,
-        true
-      );
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await answerCallbackQuery(callback.id, formatQuotaDeniedMessage(quota), true);
       return;
     }
 
-    recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Drafting Chapter 1 starter...");
 
     const startedAt = Date.now();
@@ -582,7 +515,7 @@ async function handleCallbackQuery(
     );
 
     if (!proposal) {
-      clearCooldown(userId);
+      await refundQuota(userId);
       await sendMessage(
         chatId,
         "Could not expand this proposal right now. Please try again."
@@ -610,17 +543,12 @@ async function handleCallbackQuery(
       return;
     }
 
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await answerCallbackQuery(
-        callback.id,
-        `Please wait ${remaining}s before making another AI request.`,
-        true
-      );
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await answerCallbackQuery(callback.id, formatQuotaDeniedMessage(quota), true);
       return;
     }
 
-    recordGeneration(userId);
     await answerCallbackQuery(callback.id, "Designing architecture & schema...");
 
     const startedAt = Date.now();
@@ -635,7 +563,7 @@ async function handleCallbackQuery(
     );
 
     if (!arch) {
-      clearCooldown(userId);
+      await refundQuota(userId);
       await sendMessage(
         chatId,
         "Could not generate the architecture right now. Please try again."
@@ -663,8 +591,7 @@ async function handleCallbackQuery(
       return;
     }
 
-    pendingCustomTech.delete(userId);
-    setPendingRefinement(userId, ideaText);
+    await setPendingRefinement(userId, ideaText);
     await answerCallbackQuery(callback.id, "Reply with what you want to change");
 
     const title = extractTitleFromMessage(ideaText) || "Selected capstone idea";
@@ -682,6 +609,116 @@ async function handleCallbackQuery(
         selective: true,
       },
       false
+    );
+    return;
+  }
+
+  // Save idea bookmark: sv:<ideaId>
+  if (data.startsWith("sv:")) {
+    const ideaId = Number(data.split(":")[1]);
+    let status: "saved" | "already_saved" | "limit_reached" | "not_found" =
+      "not_found";
+
+    if (Number.isInteger(ideaId) && ideaId > 0) {
+      const res = await saveIdea(userId, ideaId);
+      status = res.status;
+    }
+
+    if (status === "not_found" && message.text?.trim()) {
+      const title =
+        extractTitleFromMessage(message.text) || "Capstone Project Idea";
+      const cleanedBody = escapeHtml(
+        message.text.replace(/\n*— Developed by jomadlcrz\s*$/i, "").trim()
+      );
+      const fallback = await saveIdeaFromMessage(userId, title, cleanedBody);
+      status = fallback.status;
+    }
+
+    const alertText =
+      status === "saved"
+        ? "Saved! Send /saved anytime to view your bookmarked ideas."
+        : status === "already_saved"
+          ? "Already saved! Send /saved to open your bookmarked ideas."
+          : status === "limit_reached"
+            ? "You reached the limit of 20 saved ideas. Remove one in /saved first."
+            : "Could not save this idea right now.";
+
+    await answerCallbackQuery(callback.id, alertText, true);
+    return;
+  }
+
+  // List saved ideas: ls
+  if (data === "ls") {
+    const items = await listSavedIdeas(userId);
+    await answerCallbackQuery(callback.id);
+    if (items.length === 0) {
+      await editMessage(
+        chatId,
+        messageId,
+        "<b>Saved Capstone Ideas</b>\n\nYou have no saved ideas yet. Tap <b>Save Idea</b> under any generated brief to bookmark it."
+      );
+      return;
+    }
+    await editMessage(
+      chatId,
+      messageId,
+      `<b>Saved Capstone Ideas</b> (${items.length})\n\nSelect a saved idea to view, expand, refine, or export it.`,
+      createSavedIdeasKeyboard(items)
+    );
+    return;
+  }
+
+  // View saved idea: vs:<ideaId>
+  if (data.startsWith("vs:")) {
+    const ideaId = Number(data.split(":")[1]);
+    const saved = Number.isInteger(ideaId)
+      ? await getSavedIdea(userId, ideaId)
+      : null;
+
+    if (!saved) {
+      await answerCallbackQuery(
+        callback.id,
+        "That saved idea is no longer available.",
+        true
+      );
+      return;
+    }
+
+    await answerCallbackQuery(callback.id);
+    await editMessage(
+      chatId,
+      messageId,
+      saved.bodyText,
+      createSavedIdeaViewKeyboard(saved.id)
+    );
+    return;
+  }
+
+  // Remove saved idea: ds:<ideaId>
+  if (data.startsWith("ds:")) {
+    const ideaId = Number(data.split(":")[1]);
+    const removed = Number.isInteger(ideaId)
+      ? await deleteSavedIdea(userId, ideaId)
+      : false;
+    await answerCallbackQuery(
+      callback.id,
+      removed ? "Removed from saved ideas." : "Could not remove this idea."
+    );
+
+    const items = await listSavedIdeas(userId);
+    if (items.length === 0) {
+      await editMessage(
+        chatId,
+        messageId,
+        "<b>Saved Capstone Ideas</b>\n\nNo saved ideas left. Send /start or /random to generate a new brief."
+      );
+      return;
+    }
+    await editMessage(
+      chatId,
+      messageId,
+      `<b>Saved Capstone Ideas</b> (${items.length})\n\nSelect a saved idea to view, expand, refine, or export it.`,
+      createSavedIdeasKeyboard(items)
     );
     return;
   }
@@ -728,7 +765,7 @@ async function handleMessage(
   const command = parseCommand(text);
 
   if (command === "/start") {
-    clearPendingInputs(userId);
+    await clearPendingInputs(userId);
     await sendMessage(
       chatId,
       "<b>Welcome to Capstone Idea Generator</b>\n\nGenerate BSIT and BSCS capstone project ideas with problem statements, UN SDG matches, Chapter 1 starters, and 3NF database schemas.\n\nStep 1 of 3: Select an <b>industry</b>, or send /random for an immediate idea.",
@@ -738,17 +775,13 @@ async function handleMessage(
   }
 
   if (command === "/random") {
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await sendMessage(
-        chatId,
-        `Please wait ${remaining}s before generating another capstone idea.`
-      );
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await sendMessage(chatId, formatQuotaDeniedMessage(quota));
       return;
     }
 
-    clearPendingInputs(userId);
-    recordGeneration(userId);
+    await clearPendingInputs(userId);
     await sendMessage(
       chatId,
       "Generating a random capstone idea...",
@@ -762,6 +795,24 @@ async function handleMessage(
     return;
   }
 
+  if (command === "/saved") {
+    await clearPendingInputs(userId);
+    const items = await listSavedIdeas(userId);
+    if (items.length === 0) {
+      await sendMessage(
+        chatId,
+        "<b>Saved Capstone Ideas</b>\n\nYou have no saved ideas yet. Tap <b>Save Idea</b> under any generated brief to bookmark it."
+      );
+      return;
+    }
+    await sendMessage(
+      chatId,
+      `<b>Saved Capstone Ideas</b> (${items.length})\n\nSelect a saved idea to view, expand, refine, or export it.`,
+      createSavedIdeasKeyboard(items)
+    );
+    return;
+  }
+
   if (command === "/help") {
     await sendMessage(
       chatId,
@@ -771,6 +822,7 @@ async function handleMessage(
         "<b>Commands</b>",
         "• /start: Pick an industry, project type, and tech stack",
         "• /random: Get a random capstone idea right away",
+        "• /saved: View your bookmarked capstone ideas",
         "• /cancel: Cancel pending custom stack or refinement input",
         "• /help: Show commands and available actions",
         "",
@@ -779,6 +831,7 @@ async function handleMessage(
         "• <b>Expand Proposal</b>: Generate Statement of the Problem, Objectives, Scope, and Limitations",
         "• <b>Architecture &amp; DB</b>: Generate system components, 3NF tables, and API endpoints",
         "• <b>Refine Idea</b>: Adjust the current idea with your own feedback",
+        "• <b>Save Idea</b>: Bookmark the idea so you can open it later with /saved",
         "• <b>Export as .md</b>: Download the output as a Markdown file",
       ].join("\n")
     );
@@ -786,7 +839,7 @@ async function handleMessage(
   }
 
   if (command === "/cancel") {
-    const hadPending = clearPendingInputs(userId);
+    const hadPending = await clearPendingInputs(userId);
     await sendMessage(
       chatId,
       hadPending
@@ -796,23 +849,14 @@ async function handleMessage(
     return;
   }
 
-  // Check refinement context (in-memory full idea or stateless force_reply snippet)
+  // Check refinement context (persistent store or stateless force_reply snippet)
   const replyRefineContext = parseRefinePromptContext(
     message.reply_to_message?.text
   );
-  const fallbackRefineContext = getPendingRefinement(userId);
+  const fallbackRefineContext = await getPendingRefinement(userId);
   const refineIdeaContext = fallbackRefineContext || replyRefineContext;
 
   if (refineIdeaContext && !text.startsWith("/")) {
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await sendMessage(
-        chatId,
-        `Please wait ${remaining}s before making another AI request, then send your refinement again.`
-      );
-      return;
-    }
-
     const refinement = sanitizeRefinementPrompt(text);
     if (!refinement) {
       await sendMessage(
@@ -822,8 +866,13 @@ async function handleMessage(
       return;
     }
 
-    pendingRefinement.delete(userId);
-    recordGeneration(userId);
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await sendMessage(chatId, formatQuotaDeniedMessage(quota));
+      return;
+    }
+
+    await clearPendingInputs(userId);
 
     await sendMessage(
       chatId,
@@ -839,7 +888,7 @@ async function handleMessage(
     logAiMetric("refine_idea", Date.now() - startedAt, Boolean(refined), updateId);
 
     if (!refined) {
-      clearCooldown(userId);
+      await refundQuota(userId);
       await sendMessage(
         chatId,
         "Could not refine this idea right now. Please try again."
@@ -847,30 +896,30 @@ async function handleMessage(
       return;
     }
 
-    rememberTitle(userId, refined.title);
+    const html = formatCapstoneIdeaHtml(refined);
+    const ideaId = await recordGeneratedIdea({
+      userId,
+      action: "refine_idea",
+      industry: "Refined",
+      projectType: "Refined",
+      techStack: refined.techStack.join(", ") || "Refined",
+      title: refined.title,
+      bodyText: html,
+    });
     await sendMessage(
       chatId,
-      formatCapstoneIdeaHtml(refined),
-      createIdeaActionsKeyboard(0, 0, 0)
+      html,
+      createIdeaActionsKeyboard(0, 0, 0, undefined, ideaId)
     );
     return;
   }
 
-  // Check stateless force_reply context first, then fallback map
+  // Check stateless force_reply context first, then persistent store
   const replyContext = parseCustomPromptContext(message.reply_to_message?.text);
-  const fallbackContext = getPendingCustomTech(userId);
+  const fallbackContext = await getPendingCustomTech(userId);
   const customContext = replyContext || fallbackContext;
 
   if (customContext && !text.startsWith("/")) {
-    const remaining = getCooldownRemainingSeconds(userId);
-    if (remaining > 0) {
-      await sendMessage(
-        chatId,
-        `Please wait ${remaining}s before generating another capstone idea, then send your custom tech stack again.`
-      );
-      return;
-    }
-
     const customTech = sanitizeCustomTech(text);
     if (!customTech) {
       await sendMessage(
@@ -880,8 +929,13 @@ async function handleMessage(
       return;
     }
 
-    clearPendingInputs(userId);
-    recordGeneration(userId);
+    const quota = await checkAndReserveQuota(userId);
+    if (!quota.allowed) {
+      await sendMessage(chatId, formatQuotaDeniedMessage(quota));
+      return;
+    }
+
+    await clearPendingInputs(userId);
 
     const { indIdx, typeIdx } = customContext;
     const industry = getOptionValue(INDUSTRIES, indIdx);
@@ -914,6 +968,9 @@ async function handleMessage(
 }
 
 export async function GET() {
+  const databaseConfigured = isDatabaseConfigured();
+  const databaseConnected = databaseConfigured ? await pingDatabase() : false;
+
   return NextResponse.json(
     {
       ok: true,
@@ -922,6 +979,8 @@ export async function GET() {
         telegram: Boolean(process.env.TELEGRAM_TOKEN),
         gemini: Boolean(process.env.GEMINI_API_KEY),
         webhookSecret: Boolean(process.env.TELEGRAM_WEBHOOK_SECRET),
+        database: databaseConfigured,
+        databaseConnected,
       },
     },
     { headers: NO_STORE_HEADERS }
@@ -969,7 +1028,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: "ignored" }, { headers: NO_STORE_HEADERS });
     }
 
-    if (isDuplicateUpdate(update.update_id)) {
+    if (await checkAndMarkDuplicateUpdate(update.update_id)) {
       return NextResponse.json(
         { status: "duplicate" },
         { headers: NO_STORE_HEADERS }

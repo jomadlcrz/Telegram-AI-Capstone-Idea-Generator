@@ -59,6 +59,7 @@ export default function Home() {
   const commands = [
     { cmd: "/start", desc: "Pick an industry, project type, and tech stack" },
     { cmd: "/random", desc: "Generate a random capstone idea right away" },
+    { cmd: "/saved", desc: "View your bookmarked capstone ideas" },
     { cmd: "/help", desc: "View commands and post-generation actions" },
     { cmd: "/cancel", desc: "Cancel pending custom stack or refinement input" },
   ];
@@ -427,7 +428,7 @@ export default function Home() {
               <h2 className="text-center font-mono text-xs font-medium uppercase tracking-wider text-zinc-400">
                 Telegram Commands
               </h2>
-              <dl className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
                 {commands.map((item) => (
                   <div key={item.cmd} className="space-y-1">
                     <dt className="font-mono text-xs font-semibold text-sky-400">

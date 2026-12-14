@@ -8,11 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test tests/bot.test.ts",
+    "db:init": "node scripts/init-db.mjs",
     "bot:setup": "node scripts/setup-webhook.mjs setup",
     "bot:info": "node scripts/setup-webhook.mjs info"
   },
   "dependencies": {
     "@google/genai": "^1.33.0",
+    "@libsql/client": "^0.18.0",
     "next": "16.0.10",
     "react": "19.2.3",
     "react-dom": "19.2.3"

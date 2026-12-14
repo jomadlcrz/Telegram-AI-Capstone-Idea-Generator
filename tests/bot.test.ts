@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  checkAndMarkDuplicateUpdate,
+  checkAndReserveQuota,
+  clearPendingInputs,
+  deleteSavedIdea,
+  getExcludedTitles,
+  getPendingCustomTech,
+  getPendingRefinement,
+  getSavedIdea,
+  listSavedIdeas,
+  recordGeneratedIdea,
+  refundQuota,
+  resetInMemoryStoreForTests,
+  saveIdea,
+  setPendingCustomTech,
+  setPendingRefinement,
+} from "../lib/bot-store.ts";
+import {
   INDUSTRIES,
   PROJECT_TYPES,
   TECH_STACKS,
@@ -8,6 +25,8 @@ import {
   createIdeaActionsKeyboard,
   createIndustryKeyboard,
   createProjectTypeKeyboard,
+  createSavedIdeaViewKeyboard,
+  createSavedIdeasKeyboard,
   createTechStackKeyboard,
   getOptionValue,
 } from "../lib/capstone-options.ts";
@@ -18,6 +37,7 @@ import {
   formatArchitectureHtml,
   formatCapstoneIdeaHtml,
   formatExpandedProposalHtml,
+  isDuplicateIdeaTitle,
   sanitizeCustomTech,
   sanitizeIdeaTitle,
   sanitizeRefinementPrompt,
@@ -37,9 +57,14 @@ describe("capstone-options", () => {
         3,
         2,
         10,
-        "Next.js + Supabase + Arduino + ESP32 + VeryLongCustomTechStackExceedingLimit"
+        "Next.js + Supabase + Arduino + ESP32 + VeryLongCustomTechStackExceedingLimit",
+        99999
       ),
       createExportKeyboard(),
+      createSavedIdeasKeyboard([
+        { id: 1, title: "A Very Long Capstone Project Title That Should Truncate Cleanly" },
+      ]),
+      createSavedIdeaViewKeyboard(99999),
     ];
 
     const buttons = keyboards.flatMap((k) => k.inline_keyboard.flat());
@@ -217,6 +242,18 @@ describe("formatters & Markdown export", () => {
     ]);
 
     assert.equal(validateAndNormalizeIdea({ title: "Hi" }), null);
+    assert.equal(
+      isDuplicateIdeaTitle("Solar Array Microinverter Fault Monitor", [
+        "Solar Array Microinverter Fault Diagnostics",
+      ]),
+      true
+    );
+    assert.equal(
+      isDuplicateIdeaTitle("Barangay Flood Evacuation Router", [
+        "Solar Array Microinverter Fault Diagnostics",
+      ]),
+      false
+    );
     assert.equal(validateAndNormalizeProposal({ generalProblem: "" }), null);
     assert.equal(
       validateAndNormalizeArchitecture({
@@ -227,5 +264,82 @@ describe("formatters & Markdown export", () => {
       }),
       null
     );
+  });
+});
+
+describe("bot-store persistence & fallback", () => {
+  it("deduplicates updates, enforces cooldown/daily limits with refund, and manages saved ideas", async () => {
+    const prevUrl = process.env.TURSO_DATABASE_URL;
+    const prevLimit = process.env.DAILY_AI_LIMIT;
+    delete process.env.TURSO_DATABASE_URL;
+    process.env.DAILY_AI_LIMIT = "2";
+    resetInMemoryStoreForTests();
+
+    try {
+      // 1. Update deduplication
+      assert.equal(await checkAndMarkDuplicateUpdate(1001), false);
+      assert.equal(await checkAndMarkDuplicateUpdate(1001), true);
+
+      // 2. Cooldown & refund
+      const q1 = await checkAndReserveQuota(42);
+      assert.equal(q1.allowed, true);
+      const q2 = await checkAndReserveQuota(42);
+      assert.equal(q2.allowed, false);
+      if (!q2.allowed) assert.equal(q2.reason, "cooldown");
+
+      await refundQuota(42);
+      const q3 = await checkAndReserveQuota(42);
+      assert.equal(q3.allowed, true);
+
+      // 3. Pending multi-step inputs
+      await setPendingCustomTech(42, 2, 3);
+      assert.deepEqual(await getPendingCustomTech(42), { indIdx: 2, typeIdx: 3 });
+      await setPendingRefinement(42, "Original idea body");
+      assert.equal(await getPendingRefinement(42), "Original idea body");
+      assert.equal(await clearPendingInputs(42), true);
+      assert.equal(await getPendingRefinement(42), undefined);
+
+      // 4. Idea history, anti-repetition & /saved bookmarks
+      const ideaId = await recordGeneratedIdea({
+        userId: 42,
+        action: "wizard_generate",
+        industry: "Healthcare",
+        projectType: "Web App",
+        techStack: "React / Next.js",
+        title: "Barangay Vaccine Cold-Chain Monitor",
+        bodyText: "<b>Barangay Vaccine Cold-Chain Monitor</b>",
+      });
+      assert.ok(ideaId > 0);
+
+      const excluded = await getExcludedTitles(42, "Extra Previous Title");
+      assert.ok(excluded.includes("Barangay Vaccine Cold-Chain Monitor"));
+      assert.ok(excluded.includes("Extra Previous Title"));
+
+      // Global classmate anti-repetition: user 99 also sees user 42's recent title
+      const classmateExcluded = await getExcludedTitles(99);
+      assert.ok(
+        classmateExcluded.includes("Barangay Vaccine Cold-Chain Monitor")
+      );
+
+      const saveRes = await saveIdea(42, ideaId);
+      assert.equal(saveRes.status, "saved");
+      const dupSaveRes = await saveIdea(42, ideaId);
+      assert.equal(dupSaveRes.status, "already_saved");
+
+      const savedList = await listSavedIdeas(42);
+      assert.equal(savedList.length, 1);
+      assert.equal(savedList[0].id, ideaId);
+
+      const savedItem = await getSavedIdea(42, ideaId);
+      assert.equal(savedItem?.title, "Barangay Vaccine Cold-Chain Monitor");
+
+      assert.equal(await deleteSavedIdea(42, ideaId), true);
+      assert.equal((await listSavedIdeas(42)).length, 0);
+    } finally {
+      if (prevUrl !== undefined) process.env.TURSO_DATABASE_URL = prevUrl;
+      if (prevLimit !== undefined) process.env.DAILY_AI_LIMIT = prevLimit;
+      else delete process.env.DAILY_AI_LIMIT;
+      resetInMemoryStoreForTests();
+    }
   });
 });

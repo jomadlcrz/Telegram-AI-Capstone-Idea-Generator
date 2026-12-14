@@ -44,8 +44,9 @@ const API_BASE = `https://api.telegram.org/bot${token}`;
 const BOT_COMMANDS = [
   { command: "start", description: "Pick an industry, project type, and tech stack" },
   { command: "random", description: "Get a random capstone idea right away" },
+  { command: "saved", description: "View your saved capstone ideas" },
   { command: "help", description: "Show commands and available actions" },
-  { command: "cancel", description: "Cancel custom tech stack input" },
+  { command: "cancel", description: "Cancel pending custom stack or refinement input" },
 ];
 
 async function callTelegram(method, payload) {

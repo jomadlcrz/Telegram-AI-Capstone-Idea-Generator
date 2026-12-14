@@ -149,7 +149,8 @@ export function createIdeaActionsKeyboard(
   indIdx: number,
   typeIdx: number,
   techIdx: number,
-  customTech?: string
+  customTech?: string,
+  ideaId?: number
 ): TelegramInlineKeyboardMarkup {
   let regenerateData = `r:${indIdx}:${typeIdx}:${techIdx}`;
 
@@ -159,6 +160,8 @@ export function createIdeaActionsKeyboard(
     const safeCustom = truncateUtf8(customTech, maxBytes);
     regenerateData = `${prefix}${safeCustom}`;
   }
+
+  const saveData = ideaId && ideaId > 0 ? `sv:${ideaId}` : "sv:0";
 
   return {
     inline_keyboard: [
@@ -172,7 +175,42 @@ export function createIdeaActionsKeyboard(
       ],
       [
         { text: "Refine Idea", callback_data: "f" },
+        { text: "Save Idea", callback_data: saveData },
+      ],
+      [{ text: "Export as .md", callback_data: "e" }],
+    ],
+  };
+}
+
+export function createSavedIdeasKeyboard(
+  items: Array<{ id: number; title: string }>
+): TelegramInlineKeyboardMarkup {
+  const rows: TelegramInlineButton[][] = items.map((item) => {
+    const label =
+      item.title.length > 42 ? `${item.title.slice(0, 39)}...` : item.title;
+    return [{ text: label, callback_data: `vs:${item.id}` }];
+  });
+
+  rows.push([{ text: "Start Over", callback_data: "s" }]);
+  return { inline_keyboard: rows };
+}
+
+export function createSavedIdeaViewKeyboard(
+  ideaId: number
+): TelegramInlineKeyboardMarkup {
+  return {
+    inline_keyboard: [
+      [
+        { text: "Expand Proposal", callback_data: "x" },
+        { text: "Architecture & DB", callback_data: "a" },
+      ],
+      [
+        { text: "Refine Idea", callback_data: "f" },
         { text: "Export as .md", callback_data: "e" },
+      ],
+      [
+        { text: "Remove Saved", callback_data: `ds:${ideaId}` },
+        { text: "Back to Saved", callback_data: "ls" },
       ],
     ],
   };
