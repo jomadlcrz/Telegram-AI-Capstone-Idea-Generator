@@ -20,7 +20,9 @@ import {
   formatExpandedProposalHtml,
   generateArchitectureAndSchema,
   generateCapstoneIdea,
+  refineCapstoneIdea,
   sanitizeCustomTech,
+  sanitizeRefinementPrompt,
 } from "@/lib/gemini";
 import {
   type TelegramCallbackQuery,
@@ -49,7 +51,44 @@ const pendingCustomTech = new Map<
   { indIdx: number; typeIdx: number; createdAt: number }
 >();
 
+const pendingRefinement = new Map<
+  number,
+  { ideaText: string; createdAt: number }
+>();
+
 const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+
+function setPendingRefinement(userId: number, ideaText: string): void {
+  const now = Date.now();
+  pendingRefinement.set(userId, {
+    ideaText: ideaText.slice(0, 3500),
+    createdAt: now,
+  });
+
+  if (pendingRefinement.size > 500) {
+    for (const [uid, entry] of pendingRefinement) {
+      if (now - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
+        pendingRefinement.delete(uid);
+      }
+    }
+  }
+}
+
+function getPendingRefinement(userId: number): string | undefined {
+  const entry = pendingRefinement.get(userId);
+  if (!entry) return undefined;
+  if (Date.now() - entry.createdAt >= CUSTOM_TECH_TTL_MS) {
+    pendingRefinement.delete(userId);
+    return undefined;
+  }
+  return entry.ideaText;
+}
+
+function clearPendingInputs(userId: number): boolean {
+  const hadCustom = pendingCustomTech.delete(userId);
+  const hadRefine = pendingRefinement.delete(userId);
+  return hadCustom || hadRefine;
+}
 
 function setPendingCustomTech(
   userId: number,
@@ -90,6 +129,7 @@ const MAX_RECENT_TITLES_PER_USER = 8;
 const recentTitlesByUser = new Map<number, string[]>();
 
 const CUSTOM_PROMPT_MARKER = "Custom Tech Stack";
+const REFINE_PROMPT_MARKER = "Refine Capstone Idea";
 const TYPING_REFRESH_MS = 4_500;
 
 async function withTypingIndicator<T>(
@@ -236,6 +276,17 @@ function parseCustomPromptContext(
   return { indIdx, typeIdx };
 }
 
+function parseRefinePromptContext(replyText?: string): string | null {
+  if (!replyText || !replyText.includes(REFINE_PROMPT_MARKER)) {
+    return null;
+  }
+
+  const markerIdx = replyText.indexOf("Current idea:");
+  if (markerIdx === -1) return null;
+  const extracted = replyText.slice(markerIdx + "Current idea:".length).trim();
+  return extracted || null;
+}
+
 async function generateAndSendIdea(
   chatId: number,
   userId: number,
@@ -303,7 +354,7 @@ async function handleCallbackQuery(
 
   // Back to Industry selection
   if (data === "b:i") {
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     await answerCallbackQuery(callback.id);
     await editMessage(
       chatId,
@@ -316,7 +367,7 @@ async function handleCallbackQuery(
 
   // Start Over (send a fresh message so previous ideas stay visible)
   if (data === "s") {
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     await answerCallbackQuery(callback.id);
     await sendMessage(
       chatId,
@@ -328,7 +379,7 @@ async function handleCallbackQuery(
 
   // Back to Project Type selection: b:p:<indIdx>
   if (data.startsWith("b:p:")) {
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     const indIdx = Number(data.split(":")[2]);
     const industry = getOptionValue(INDUSTRIES, indIdx);
     await answerCallbackQuery(callback.id);
@@ -343,7 +394,7 @@ async function handleCallbackQuery(
 
   // Step 1 selected: i:<indIdx>
   if (data.startsWith("i:")) {
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     const indIdx = Number(data.split(":")[1]);
     const industry = getOptionValue(INDUSTRIES, indIdx);
     await answerCallbackQuery(callback.id);
@@ -358,7 +409,7 @@ async function handleCallbackQuery(
 
   // Step 2 selected: p:<indIdx>:<typeIdx>
   if (data.startsWith("p:")) {
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     const [, indRaw, typeRaw] = data.split(":");
     const indIdx = Number(indRaw);
     const typeIdx = Number(typeRaw);
@@ -387,6 +438,7 @@ async function handleCallbackQuery(
     const techStack = getOptionValue(TECH_STACKS, techIdx);
 
     if (techStack === "Custom") {
+      pendingRefinement.delete(userId);
       setPendingCustomTech(userId, indIdx, typeIdx);
       await answerCallbackQuery(callback.id, "Enter your custom tech stack");
 
@@ -599,6 +651,41 @@ async function handleCallbackQuery(
     return;
   }
 
+  // Refine existing idea with student feedback
+  if (data === "f") {
+    const ideaText = message.text?.trim();
+    if (!ideaText) {
+      await answerCallbackQuery(
+        callback.id,
+        "Could not read the idea text to refine.",
+        true
+      );
+      return;
+    }
+
+    pendingCustomTech.delete(userId);
+    setPendingRefinement(userId, ideaText);
+    await answerCallbackQuery(callback.id, "Reply with what you want to change");
+
+    const title = extractTitleFromMessage(ideaText) || "Selected capstone idea";
+    const summarySnippet = ideaText
+      .replace(/\n*— Developed by jomadlcrz\s*$/i, "")
+      .trim()
+      .slice(0, 600);
+
+    await sendMessage(
+      chatId,
+      `<b>${REFINE_PROMPT_MARKER}</b>\n\nReply with how you want to adjust <b>${escapeHtml(title)}</b> (for example, <i>make it simpler for 2 students</i> or <i>focus on barangay clinics</i>), or send /cancel.\n\nCurrent idea:\n${escapeHtml(summarySnippet)}`,
+      {
+        force_reply: true,
+        input_field_placeholder: "e.g., Make it simpler for 2 students",
+        selective: true,
+      },
+      false
+    );
+    return;
+  }
+
   // Export idea as a .md file
   if (data === "e") {
     const ideaText = message.text?.trim();
@@ -641,7 +728,7 @@ async function handleMessage(
   const command = parseCommand(text);
 
   if (command === "/start") {
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     await sendMessage(
       chatId,
       "<b>Welcome to Capstone Idea Generator</b>\n\nGenerate BSIT and BSCS capstone project ideas with problem statements, UN SDG matches, Chapter 1 starters, and 3NF database schemas.\n\nStep 1 of 3: Select an <b>industry</b>, or send /random for an immediate idea.",
@@ -660,7 +747,7 @@ async function handleMessage(
       return;
     }
 
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     recordGeneration(userId);
     await sendMessage(
       chatId,
@@ -684,13 +771,14 @@ async function handleMessage(
         "<b>Commands</b>",
         "• /start: Pick an industry, project type, and tech stack",
         "• /random: Get a random capstone idea right away",
-        "• /cancel: Cancel custom tech stack input",
+        "• /cancel: Cancel pending custom stack or refinement input",
         "• /help: Show commands and available actions",
         "",
         "<b>Buttons under each generated idea</b>",
         "• <b>Regenerate</b>: Get a new idea with the same filters",
         "• <b>Expand Proposal</b>: Generate Statement of the Problem, Objectives, Scope, and Limitations",
         "• <b>Architecture &amp; DB</b>: Generate system components, 3NF tables, and API endpoints",
+        "• <b>Refine Idea</b>: Adjust the current idea with your own feedback",
         "• <b>Export as .md</b>: Download the output as a Markdown file",
       ].join("\n")
     );
@@ -698,12 +786,72 @@ async function handleMessage(
   }
 
   if (command === "/cancel") {
-    const hadPending = pendingCustomTech.delete(userId);
+    const hadPending = clearPendingInputs(userId);
     await sendMessage(
       chatId,
       hadPending
-        ? "Cancelled custom tech stack input. Send /start to begin again."
+        ? "Cancelled pending input. Send /start to begin again."
         : "Nothing to cancel right now. Send /start to pick your options or /random for an immediate idea."
+    );
+    return;
+  }
+
+  // Check refinement context (in-memory full idea or stateless force_reply snippet)
+  const replyRefineContext = parseRefinePromptContext(
+    message.reply_to_message?.text
+  );
+  const fallbackRefineContext = getPendingRefinement(userId);
+  const refineIdeaContext = fallbackRefineContext || replyRefineContext;
+
+  if (refineIdeaContext && !text.startsWith("/")) {
+    const remaining = getCooldownRemainingSeconds(userId);
+    if (remaining > 0) {
+      await sendMessage(
+        chatId,
+        `Please wait ${remaining}s before making another AI request, then send your refinement again.`
+      );
+      return;
+    }
+
+    const refinement = sanitizeRefinementPrompt(text);
+    if (!refinement) {
+      await sendMessage(
+        chatId,
+        "Please describe what you want to change (for example, make it simpler for 2 students), or send /cancel."
+      );
+      return;
+    }
+
+    pendingRefinement.delete(userId);
+    recordGeneration(userId);
+
+    await sendMessage(
+      chatId,
+      `Refining idea with your feedback: <i>${escapeHtml(refinement)}</i>...`,
+      undefined,
+      false
+    );
+
+    const startedAt = Date.now();
+    const refined = await withTypingIndicator(chatId, () =>
+      refineCapstoneIdea(refineIdeaContext, refinement)
+    );
+    logAiMetric("refine_idea", Date.now() - startedAt, Boolean(refined), updateId);
+
+    if (!refined) {
+      clearCooldown(userId);
+      await sendMessage(
+        chatId,
+        "Could not refine this idea right now. Please try again."
+      );
+      return;
+    }
+
+    rememberTitle(userId, refined.title);
+    await sendMessage(
+      chatId,
+      formatCapstoneIdeaHtml(refined),
+      createIdeaActionsKeyboard(0, 0, 0)
     );
     return;
   }
@@ -732,7 +880,7 @@ async function handleMessage(
       return;
     }
 
-    pendingCustomTech.delete(userId);
+    clearPendingInputs(userId);
     recordGeneration(userId);
 
     const { indIdx, typeIdx } = customContext;

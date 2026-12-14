@@ -19,6 +19,21 @@ export function sanitizeCustomTech(input: string): string {
     .slice(0, 100);
 }
 
+/**
+ * Sanitizes free-text idea refinement feedback before embedding in AI prompts.
+ */
+export function sanitizeRefinementPrompt(input: string): string {
+  return input
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/\uFE0F/g, "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 240);
+}
+
 function sanitizeAiText(input: unknown, maxLength: number): string {
   if (typeof input !== "string") return "";
   return input

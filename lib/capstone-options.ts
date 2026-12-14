@@ -170,7 +170,10 @@ export function createIdeaActionsKeyboard(
         { text: "Expand Proposal", callback_data: "x" },
         { text: "Architecture & DB", callback_data: "a" },
       ],
-      [{ text: "Export as .md", callback_data: "e" }],
+      [
+        { text: "Refine Idea", callback_data: "f" },
+        { text: "Export as .md", callback_data: "e" },
+      ],
     ],
   };
 }

@@ -20,6 +20,7 @@ import {
   formatExpandedProposalHtml,
   sanitizeCustomTech,
   sanitizeIdeaTitle,
+  sanitizeRefinementPrompt,
   validateAndNormalizeArchitecture,
   validateAndNormalizeIdea,
   validateAndNormalizeProposal,
@@ -161,6 +162,11 @@ describe("formatters & Markdown export", () => {
     );
     assert.equal(sanitizeCustomTech("   \n\t  "), "");
     assert.equal(sanitizeCustomTech("a".repeat(200)).length, 100);
+    assert.equal(
+      sanitizeRefinementPrompt("Make it simpler 🚀\n<script>for 2 students</script>"),
+      "Make it simpler scriptfor 2 students/script"
+    );
+    assert.equal(sanitizeRefinementPrompt("x".repeat(300)).length, 240);
   });
 
   it("extracts project title from generated idea messages and skips non-idea outputs", () => {

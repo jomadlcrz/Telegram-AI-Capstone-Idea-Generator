@@ -10,8 +10,8 @@ const HOW_TO_STEPS = [
     text: "Send /start to pick an industry, project type, and preset or custom tech stack, or send /random for an immediate brief.",
   },
   {
-    name: "Review or regenerate your brief",
-    text: "Read the problem statement, UN SDG match, timeline, and recommended stack. Tap Regenerate for another idea with the same filters.",
+    name: "Review, refine, or regenerate your brief",
+    text: "Read the problem statement, UN SDG match, timeline, and recommended stack. Tap Refine Idea to adjust it with your own feedback, or Regenerate for a fresh idea with the same filters.",
   },
   {
     name: "Expand into Chapter 1, 3NF schema, and export",
@@ -60,7 +60,7 @@ export default function Home() {
     { cmd: "/start", desc: "Pick an industry, project type, and tech stack" },
     { cmd: "/random", desc: "Generate a random capstone idea right away" },
     { cmd: "/help", desc: "View commands and post-generation actions" },
-    { cmd: "/cancel", desc: "Cancel custom tech stack input" },
+    { cmd: "/cancel", desc: "Cancel pending custom stack or refinement input" },
   ];
 
   const industryList = INDUSTRIES.filter((i) => i.value !== "Random").map(
@@ -96,6 +96,7 @@ export default function Home() {
       `${industryList.length} industry categories and ${projectTypeList.length} project types`,
       `${techStackList.length} preset tech stacks plus custom stack input`,
       "UN Sustainable Development Goal (SDG) alignment",
+      "Interactive Refine Idea feedback loop",
       "Chapter 1 Statement of the Problem and Objectives generator",
       "Normalized 3NF database schema and API endpoint starter",
       "One-tap Markdown (.md) document export in Telegram",

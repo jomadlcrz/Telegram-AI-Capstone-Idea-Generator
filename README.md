@@ -9,6 +9,7 @@ A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`
 - **Structured AI Output:** Uses Gemini JSON schema output and escaped Telegram HTML formatting (with automatic plain-text fallback) so special characters never break messages.
 - **Post-Generation Actions:**
   - `Regenerate`: Get a fresh idea with the same filters
+  - `Refine Idea`: Adjust the current idea using your own feedback (for example, simplifying scope or changing the target setting)
   - `Expand Proposal`: Draft Statement of the Problem, General and Specific Objectives, Scope and Limitations, and Significance of the Study
   - `Architecture & DB`: Generate system components, 3NF database tables, and core API endpoints
   - `Export as .md`: Download any brief, proposal, or schema as a Markdown file in Telegram
@@ -84,8 +85,8 @@ npm test
 - `app/api/telegram/route.ts`: Telegram webhook (`POST`) and health check (`GET`) handler
 - `lib/capstone-options.ts`: Industry, project type, and tech stack options plus 2-column inline keyboards
 - `lib/telegram.ts`: Telegram Bot API client (`HTML` mode, plain-text fallback, timeouts, `answerCallbackQuery`, `sendChatAction`, `sendDocument`)
-- `lib/gemini.ts`: Singleton Gemini client with timeout, retry, prompt-injection hardening, and anti-repetition engine
-- `lib/formatters.ts`: HTML formatters, input sanitizer, title extractor, and Markdown export builder
+- `lib/gemini.ts`: Singleton Gemini client with safety settings, total-budget retry/timeout, prompt-injection hardening, anti-repetition engine, and idea refinement
+- `lib/formatters.ts`: HTML formatters, input/title sanitizers, AI payload validators, title extractor, and Markdown export builder
 - `scripts/setup-webhook.mjs`: One-command Telegram webhook and command menu setup
 - `tests/bot.test.ts`: Unit tests for keyboards, HTML escaping, sanitization, title extraction, and Markdown export
 - `app/page.tsx`, `app/not-found.tsx`, `app/robots.ts`, `app/sitemap.ts`: SEO-optimized, WCAG 2.1 AA landing page and crawl routes
