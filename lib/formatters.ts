@@ -19,6 +19,171 @@ export function sanitizeCustomTech(input: string): string {
     .slice(0, 100);
 }
 
+function sanitizeAiText(input: unknown, maxLength: number): string {
+  if (typeof input !== "string") return "";
+  return input
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/\uFE0F/g, "")
+    .replace(/[*_`]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+function sanitizeAiList(
+  input: unknown,
+  maxItems: number,
+  maxItemLength: number
+): string[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of input) {
+    const text = sanitizeAiText(item, maxItemLength).replace(/^[•\-–—\s]+/, "");
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(text);
+    if (cleaned.length >= maxItems) break;
+  }
+  return cleaned;
+}
+
+export function sanitizeIdeaTitle(input: unknown): string {
+  return sanitizeAiText(input, 120)
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+    .replace(/\s*:\s*/g, " - ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+}
+
+export function validateAndNormalizeIdea(raw: unknown): CapstoneIdea | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const title = sanitizeIdeaTitle(obj.title);
+  const tagline = sanitizeAiText(obj.tagline, 180);
+  const problemStatement = sanitizeAiText(obj.problemStatement, 600);
+  const description = sanitizeAiText(obj.description, 600);
+  const unSdg = sanitizeAiText(obj.unSdg, 100);
+  const difficulty = sanitizeAiText(obj.difficulty, 100);
+
+  const techStack = sanitizeAiList(obj.techStack, 8, 60);
+  const targetUsers = sanitizeAiList(obj.targetUsers, 6, 120);
+  const keyFeatures = sanitizeAiList(obj.keyFeatures, 7, 180);
+  const suggestedResources = sanitizeAiList(obj.suggestedResources, 5, 140);
+
+  if (
+    title.length < 4 ||
+    !tagline ||
+    !problemStatement ||
+    !description ||
+    !unSdg ||
+    !difficulty ||
+    techStack.length === 0 ||
+    targetUsers.length === 0 ||
+    keyFeatures.length === 0 ||
+    suggestedResources.length === 0
+  ) {
+    return null;
+  }
+
+  return {
+    title,
+    tagline,
+    problemStatement,
+    description,
+    unSdg,
+    difficulty,
+    techStack,
+    targetUsers,
+    keyFeatures,
+    suggestedResources,
+  };
+}
+
+export function validateAndNormalizeProposal(
+  raw: unknown
+): ExpandedProposal | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const generalProblem = sanitizeAiText(obj.generalProblem, 500);
+  const specificProblems = sanitizeAiList(obj.specificProblems, 5, 220);
+  const generalObjective = sanitizeAiText(obj.generalObjective, 500);
+  const specificObjectives = sanitizeAiList(obj.specificObjectives, 5, 220);
+  const scope = sanitizeAiList(obj.scope, 6, 200);
+  const limitations = sanitizeAiList(obj.limitations, 5, 200);
+  const significance = sanitizeAiList(obj.significance, 5, 200);
+
+  if (
+    !generalProblem ||
+    specificProblems.length === 0 ||
+    !generalObjective ||
+    specificObjectives.length === 0 ||
+    scope.length === 0 ||
+    limitations.length === 0 ||
+    significance.length === 0
+  ) {
+    return null;
+  }
+
+  return {
+    generalProblem,
+    specificProblems,
+    generalObjective,
+    specificObjectives,
+    scope,
+    limitations,
+    significance,
+  };
+}
+
+export function validateAndNormalizeArchitecture(
+  raw: unknown
+): ArchitectureAndSchema | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const architectureOverview = sanitizeAiText(obj.architectureOverview, 600);
+  const components = sanitizeAiList(obj.components, 8, 160);
+  const coreEndpoints = sanitizeAiList(obj.coreEndpoints, 8, 140);
+
+  const rawTables = Array.isArray(obj.tables) ? obj.tables : [];
+  const tables: ArchitectureAndSchema["tables"] = [];
+  for (const item of rawTables) {
+    if (!item || typeof item !== "object") continue;
+    const t = item as Record<string, unknown>;
+    const name = sanitizeAiText(t.name, 60)
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_");
+    const purpose = sanitizeAiText(t.purpose, 160);
+    const keyFields = sanitizeAiList(t.keyFields, 10, 60);
+    if (!name || !purpose || keyFields.length === 0) continue;
+    tables.push({ name, purpose, keyFields });
+    if (tables.length >= 8) break;
+  }
+
+  if (
+    !architectureOverview ||
+    components.length === 0 ||
+    tables.length === 0 ||
+    coreEndpoints.length === 0
+  ) {
+    return null;
+  }
+
+  return {
+    architectureOverview,
+    components,
+    tables,
+    coreEndpoints,
+  };
+}
+
 /**
  * Extracts the project title from the first non-empty line of a generated
  * Telegram idea message so Regenerate can exclude it statelessly.

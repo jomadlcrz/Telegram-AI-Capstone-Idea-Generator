@@ -19,6 +19,10 @@ import {
   formatCapstoneIdeaHtml,
   formatExpandedProposalHtml,
   sanitizeCustomTech,
+  sanitizeIdeaTitle,
+  validateAndNormalizeArchitecture,
+  validateAndNormalizeIdea,
+  validateAndNormalizeProposal,
 } from "../lib/formatters.ts";
 
 describe("capstone-options", () => {
@@ -173,5 +177,49 @@ describe("formatters & Markdown export", () => {
       null
     );
     assert.equal(extractTitleFromMessage(""), null);
+  });
+
+  it("sanitizes idea titles and validates normalized AI payloads", () => {
+    assert.equal(
+      sanitizeIdeaTitle('"**Crop Field Advisory**: 🚀 Offline Tool"'),
+      "Crop Field Advisory - Offline Tool"
+    );
+
+    const validIdea = validateAndNormalizeIdea({
+      title: '"Barangay Cold-Chain Monitor: 🩺 Rural Clinics"',
+      tagline: "  **Tracks vaccine storage temperatures**  ",
+      problemStatement: "Power outages spoil clinic vaccines.",
+      description: "Low-cost ESP32 sensor alerts clinic staff.",
+      unSdg: "SDG 3 - Good Health and Well-Being",
+      difficulty: "Intermediate (3-4 months, 3 students)",
+      techStack: ["ESP32", "Next.js", "esp32"],
+      targetUsers: ["• Barangay midwives", "Clinic nurses"],
+      keyFeatures: ["SMS threshold alerts", "Offline log sync"],
+      suggestedResources: ["DHT22 Sensor", "Open-Meteo API"],
+    });
+
+    assert.ok(validIdea);
+    assert.equal(
+      validIdea.title,
+      "Barangay Cold-Chain Monitor - Rural Clinics"
+    );
+    assert.equal(validIdea.tagline, "Tracks vaccine storage temperatures");
+    assert.deepEqual(validIdea.techStack, ["ESP32", "Next.js"]);
+    assert.deepEqual(validIdea.targetUsers, [
+      "Barangay midwives",
+      "Clinic nurses",
+    ]);
+
+    assert.equal(validateAndNormalizeIdea({ title: "Hi" }), null);
+    assert.equal(validateAndNormalizeProposal({ generalProblem: "" }), null);
+    assert.equal(
+      validateAndNormalizeArchitecture({
+        architectureOverview: "REST API",
+        components: ["Web App"],
+        tables: [],
+        coreEndpoints: ["GET /api/health"],
+      }),
+      null
+    );
   });
 });
