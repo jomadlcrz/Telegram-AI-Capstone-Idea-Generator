@@ -174,59 +174,123 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(videoJsonLd) }}
       />
 
-      <div className="mx-auto max-w-6xl px-6 py-10 sm:py-16">
-        {/* Clean Header */}
-        <header className="flex items-center justify-between border-b border-zinc-800/80 pb-6">
+      {/* Sticky Glass Header */}
+      <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
+          {/* Brand Wordmark */}
           <a
             href="#main-content"
-            className="rounded-md py-2 text-sm font-semibold tracking-tight text-zinc-100"
+            className="rounded-lg py-1.5 text-sm font-semibold tracking-tight text-zinc-100 transition-colors hover:text-zinc-200"
           >
             AI Capstone Idea Generator
           </a>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation with Interactive Commands Dropdown */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-6 text-xs font-medium text-zinc-400 sm:flex"
+            className="hidden items-center gap-1 md:flex"
           >
             <a
               href="#how-it-works"
-              className="rounded-md py-2 transition-colors hover:text-zinc-100"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-900/80 hover:text-zinc-100"
             >
               How It Works
             </a>
             <a
               href="#categories"
-              className="rounded-md py-2 transition-colors hover:text-zinc-100"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-900/80 hover:text-zinc-100"
             >
               Categories
             </a>
+            <details className="group relative">
+              <summary className="flex cursor-pointer select-none list-none items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-900/80 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
+                <span>Commands</span>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-open:rotate-180"
+                >
+                  <path
+                    d="M4 6l4 4 4-4"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </summary>
+              <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-zinc-800 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md">
+                <ul className="space-y-1">
+                  {commands.map((item) => (
+                    <li
+                      key={item.cmd}
+                      className="rounded-lg px-3 py-2 transition-colors hover:bg-zinc-900"
+                    >
+                      <p className="font-mono text-xs font-semibold text-sky-400">
+                        {item.cmd}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                        {item.desc}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
             <a
               href="#faq"
-              className="rounded-md py-2 transition-colors hover:text-zinc-100"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-900/80 hover:text-zinc-100"
             >
               FAQ
             </a>
+          </nav>
+
+          {/* Desktop Right Actions */}
+          <div className="hidden items-center gap-2 md:flex">
             <a
               href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-md py-2 transition-colors hover:text-zinc-100"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-900/80 hover:text-zinc-100"
             >
               GitHub
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
-          </nav>
+            <a
+              href={telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+            >
+              <span>{botUsername ? "Try Bot Free" : "Setup Bot"}</span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+              >
+                <path
+                  d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </div>
 
           {/* Mobile Menu (zero-JS accessible disclosure) */}
-          <details className="group relative sm:hidden">
-            <summary className="flex min-h-11 cursor-pointer select-none list-none items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
+          <details className="group relative md:hidden">
+            <summary className="flex min-h-11 cursor-pointer select-none list-none items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
               <span>Menu</span>
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
                 fill="none"
-                className="h-3.5 w-3.5 text-zinc-400 transition-transform group-open:rotate-90"
+                className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-open:rotate-90"
               >
                 <path
                   d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
@@ -238,23 +302,23 @@ export default function Home() {
             </summary>
             <nav
               aria-label="Mobile navigation"
-              className="absolute right-0 z-30 mt-2 w-48 rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-2xl shadow-black/70"
+              className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-zinc-800 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md"
             >
               <a
                 href="#how-it-works"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
               >
                 How It Works
               </a>
               <a
                 href="#categories"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
               >
                 Categories
               </a>
               <a
                 href="#faq"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
               >
                 FAQ
               </a>
@@ -262,15 +326,28 @@ export default function Home() {
                 href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
               >
                 GitHub
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
+              <div className="mt-1.5 border-t border-zinc-800/80 pt-2">
+                <a
+                  href={telegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 items-center justify-center rounded-full bg-sky-500 px-4 text-xs font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+                >
+                  {botUsername ? "Try Bot Free" : "Setup Bot"}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </div>
             </nav>
           </details>
-        </header>
+        </div>
+      </header>
 
+      <div className="mx-auto max-w-6xl px-6 pb-16 pt-4">
         <main id="main-content" tabIndex={-1} className="focus:outline-none">
           {/* Centered Hero */}
           <section
@@ -356,7 +433,7 @@ export default function Home() {
           <section
             id="how-it-works"
             aria-labelledby="how-heading"
-            className="mt-24 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
+            className="mt-24 scroll-mt-20 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
           >
             <h2
               id="how-heading"
@@ -384,7 +461,7 @@ export default function Home() {
           <section
             id="categories"
             aria-labelledby="categories-heading"
-            className="mt-24 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
+            className="mt-24 scroll-mt-20 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
           >
             <h2
               id="categories-heading"
@@ -466,7 +543,7 @@ export default function Home() {
           <section
             id="faq"
             aria-labelledby="faq-heading"
-            className="mt-24 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
+            className="mt-24 scroll-mt-20 border-t border-zinc-800/80 pt-20 sm:mt-28 sm:pt-24"
           >
             <h2
               id="faq-heading"
