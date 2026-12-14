@@ -220,7 +220,7 @@ export default function Home() {
                   />
                 </svg>
               </summary>
-              <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-zinc-800 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md">
+              <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md">
                 <ul className="space-y-1">
                   {commands.map((item) => (
                     <li
@@ -261,7 +261,7 @@ export default function Home() {
               href={telegramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+              className="group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
             >
               <span>{botUsername ? "Try Bot Free" : "Setup Bot"}</span>
               <svg
@@ -284,7 +284,7 @@ export default function Home() {
 
           {/* Mobile Menu (zero-JS accessible disclosure) */}
           <details className="group relative md:hidden">
-            <summary className="flex min-h-11 cursor-pointer select-none list-none items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer select-none list-none items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-900/80 px-3 text-sm font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
               <span>Menu</span>
               <svg
                 aria-hidden="true"
@@ -302,7 +302,7 @@ export default function Home() {
             </summary>
             <nav
               aria-label="Mobile navigation"
-              className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-zinc-800 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md"
+              className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-md"
             >
               <a
                 href="#how-it-works"
@@ -336,7 +336,7 @@ export default function Home() {
                   href={telegramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-11 items-center justify-center rounded-full bg-sky-500 px-4 text-xs font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+                  className="flex min-h-11 items-center justify-center rounded-full bg-sky-500 px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
                 >
                   {botUsername ? "Try Bot Free" : "Setup Bot"}
                   <span className="sr-only"> (opens in a new tab)</span>
@@ -373,7 +373,7 @@ export default function Home() {
                 href={telegramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-sky-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
               >
                 {botUsername
                   ? "Open Bot in Telegram"
@@ -384,7 +384,7 @@ export default function Home() {
                 href="https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/70 px-6 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-800/80 bg-zinc-900/70 px-6 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
               >
                 Source Code
                 <span className="sr-only"> (opens in a new tab)</span>
@@ -396,7 +396,7 @@ export default function Home() {
               aria-label="Telegram bot walkthrough video"
               className="mt-12 sm:mt-16"
             >
-              <div className="overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-950 shadow-2xl shadow-black/50">
+              <div className="overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-950 shadow-2xl shadow-black/50">
                 <iframe
                   src="https://www.youtube-nocookie.com/embed/ou5it8VAUCs?rel=0&modestbranding=1"
                   title="AI Capstone Idea Generator for Telegram Walkthrough"
@@ -420,7 +420,7 @@ export default function Home() {
                     <dt className="font-mono text-xs font-semibold text-sky-400">
                       {item.cmd}
                     </dt>
-                    <dd className="text-xs leading-5 text-zinc-400">
+                    <dd className="text-sm leading-6 text-zinc-400">
                       {item.desc}
                     </dd>
                   </div>
@@ -473,7 +473,7 @@ export default function Home() {
             <div className="mx-auto mt-12 max-w-4xl divide-y divide-zinc-800/80 border-y border-zinc-800/80">
               <div className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start">
                 <div className="sm:col-span-3">
-                  <h3 className="text-sm font-medium text-zinc-100">
+                  <h3 className="text-base font-semibold text-zinc-100">
                     Industries
                   </h3>
                   <p className="mt-0.5 font-mono text-xs text-zinc-400">
@@ -484,7 +484,7 @@ export default function Home() {
                   {industryList.map((item) => (
                     <li
                       key={item}
-                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
+                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800/80"
                     >
                       {item}
                     </li>
@@ -494,7 +494,7 @@ export default function Home() {
 
               <div className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start">
                 <div className="sm:col-span-3">
-                  <h3 className="text-sm font-medium text-zinc-100">
+                  <h3 className="text-base font-semibold text-zinc-100">
                     Project Types
                   </h3>
                   <p className="mt-0.5 font-mono text-xs text-zinc-400">
@@ -505,7 +505,7 @@ export default function Home() {
                   {projectTypeList.map((item) => (
                     <li
                       key={item}
-                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
+                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800/80"
                     >
                       {item}
                     </li>
@@ -515,7 +515,7 @@ export default function Home() {
 
               <div className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start">
                 <div className="sm:col-span-3">
-                  <h3 className="text-sm font-medium text-zinc-100">
+                  <h3 className="text-base font-semibold text-zinc-100">
                     Tech Stacks
                   </h3>
                   <p className="mt-0.5 font-mono text-xs text-zinc-400">
@@ -526,12 +526,12 @@ export default function Home() {
                   {techStackList.map((item) => (
                     <li
                       key={item}
-                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800"
+                      className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-300 ring-1 ring-zinc-800/80"
                     >
                       {item}
                     </li>
                   ))}
-                  <li className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-300 ring-1 ring-sky-500/20">
+                  <li className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-400 ring-1 ring-sky-500/20">
                     + Custom Stack
                   </li>
                 </ul>
@@ -570,7 +570,7 @@ export default function Home() {
                       />
                     </svg>
                   </summary>
-                  <p className="max-w-2xl pb-6 pr-8 text-sm leading-7 text-zinc-400">
+                  <p className="max-w-2xl pb-6 pr-8 text-sm leading-6 text-zinc-400">
                     {faq.answer}
                   </p>
                 </details>

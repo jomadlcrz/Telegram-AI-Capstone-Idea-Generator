@@ -23,7 +23,7 @@ export default function NotFound() {
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-sky-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
           >
             Back to Home
           </Link>
@@ -31,7 +31,7 @@ export default function NotFound() {
             href={telegramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-100 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-800/80 bg-zinc-900/70 px-6 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
           >
             Open Bot in Telegram
             <span className="sr-only"> (opens in a new tab)</span>
