@@ -145,7 +145,7 @@ export default function Home() {
     thumbnailUrl: ["https://i.ytimg.com/vi/ou5it8VAUCs/maxresdefault.jpg"],
     embedUrl: "https://www.youtube.com/embed/ou5it8VAUCs",
     contentUrl: "https://youtu.be/ou5it8VAUCs",
-    uploadDate: "2026-12-13",
+    uploadDate: "2026-12-13T14:00:00+08:00",
     duration: "PT23S",
   };
 
