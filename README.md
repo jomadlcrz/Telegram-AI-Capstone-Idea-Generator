@@ -23,6 +23,7 @@ A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`
 - [Next.js 16 (App Router)](https://nextjs.org/) & TypeScript
 - [Tailwind CSS v4](https://tailwindcss.com/)
 - [`@google/genai`](https://www.npmjs.com/package/@google/genai) (`gemini-2.5-flash`)
+- [Turso (`@libsql/client`)](https://turso.tech/) (libSQL / SQLite with automatic in-memory fallback)
 - Telegram Bot API (Webhooks)
 
 ## Getting Started

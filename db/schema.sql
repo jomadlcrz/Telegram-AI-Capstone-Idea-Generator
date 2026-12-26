@@ -44,3 +44,6 @@ CREATE INDEX IF NOT EXISTS idx_generated_ideas_user_created
 
 CREATE INDEX IF NOT EXISTS idx_generated_ideas_user_saved
   ON generated_ideas(user_id, is_saved, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_generated_ideas_created
+  ON generated_ideas(created_at DESC);

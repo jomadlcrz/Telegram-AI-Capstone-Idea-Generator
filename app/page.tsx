@@ -98,6 +98,7 @@ export default function Home() {
       `${techStackList.length} preset tech stacks plus custom stack input`,
       "UN Sustainable Development Goal (SDG) alignment",
       "Interactive Refine Idea feedback loop",
+      "Bookmark and revisit ideas anytime with Save Idea and /saved",
       "Chapter 1 Statement of the Problem and Objectives generator",
       "Normalized 3NF database schema and API endpoint starter",
       "One-tap Markdown (.md) document export in Telegram",
@@ -114,7 +115,7 @@ export default function Home() {
     "@type": "HowTo",
     name: "How to generate a BSIT or BSCS capstone project idea in Telegram",
     description:
-      "Generate a thesis-ready capstone brief, Chapter 1 proposal starter, 3NF database schema, and Markdown file in three steps using Telegram.",
+      "Generate a structured capstone brief, Chapter 1 proposal starter, 3NF database schema, and Markdown file in three steps using Telegram.",
     step: HOW_TO_STEPS.map((s, idx) => ({
       "@type": "HowToStep",
       position: idx + 1,
