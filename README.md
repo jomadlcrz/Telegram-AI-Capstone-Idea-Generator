@@ -28,15 +28,37 @@ A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`
 
 ## Getting Started
 
-### 1. Install dependencies
+**Prerequisites:** Node.js 22+ and npm.
+
+### 1. Create a Telegram bot with @BotFather
+
+1. Open [@BotFather](https://t.me/BotFather) in Telegram and send `/newbot`.
+2. Choose a display name (for example, `AI Capstone Idea Generator`) and a username ending in `bot` (for example, `my_capstone_idea_bot`).
+3. Copy the HTTP API token BotFather gives you. This goes into `TELEGRAM_TOKEN`.
+4. (Optional) Customize your bot profile by sending `/mybots`, selecting your bot, and opening **Edit Bot**:
+   - **Edit About:** `Free AI capstone idea generator for BSIT and BSCS students. Get project briefs, Chapter 1 starters, and 3NF schemas.`
+   - **Edit Description:** `Generate BSIT and BSCS capstone project ideas in seconds. Pick your industry, project type, and tech stack (or type a custom stack) to get problem statements, UN SDG matches, Chapter 1 starters, 3NF database schemas, and Markdown files.`
+   - **Edit Botpic:** Upload a square avatar image for your bot.
+   - **Edit Commands:** Paste the list below (or skip this step, since `npm run bot:setup` registers commands automatically):
+     ```text
+     start - Pick an industry, project type, and tech stack
+     random - Get a random capstone idea right away
+     saved - View your saved capstone ideas
+     help - Show commands and available actions
+     cancel - Cancel pending custom stack or refinement input
+     ```
+
+### 2. Clone and install dependencies
 
 ```bash
+git clone https://github.com/jomadlcrz/Telegram-AI-Capstone-Idea-Generator.git
+cd Telegram-AI-Capstone-Idea-Generator
 npm install
 ```
 
-### 2. Configure environment variables
+### 3. Configure environment variables
 
-Copy `.env.example` to `.env.local` and fill in your values:
+Copy `.env.example` to `.env.local` and fill in your values (get `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) and generate any random string for `TELEGRAM_WEBHOOK_SECRET`):
 
 ```env
 TELEGRAM_TOKEN=your_telegram_bot_token
@@ -55,7 +77,7 @@ If using Turso, initialize the 3NF schema once:
 npm run db:init
 ```
 
-### 3. Run locally
+### 4. Run locally
 
 ```bash
 npm run dev
@@ -65,7 +87,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the landing page.
 
 ## Telegram Webhook Setup
 
-Deploy the project (for example, on Vercel), then register the webhook, secret token, and bot commands with one command:
+Deploy the project (for example, on Vercel), add the same environment variables in your host's settings (`TELEGRAM_WEBHOOK_SECRET` is required in production), then register the webhook, secret token, and bot commands with one command:
 
 ```bash
 npm run bot:setup -- https://<your-domain>
@@ -85,19 +107,19 @@ curl https://<your-domain>/api/telegram
 
 ### Local Webhook Testing (Optional)
 
-Telegram requires a public HTTPS URL for webhooks and will not accept `http://localhost:3000`. To test the bot against your local `npm run dev` server, expose port `3000` with any tunnel below:
+Telegram requires a public HTTPS URL for webhooks and will not accept `http://localhost:3000`. To test the bot against your local `npm run dev` server, expose port `3000` by choosing **one** of the options below (you only need one):
 
-- **VS Code Dev Tunnels (Port Forwarding):** Open the **Ports** tab in VS Code, forward port `3000`, and set **Port Visibility** to **Public** (required so Telegram `POST` requests are not blocked by sign-in). Copy the generated `https://*.devtunnels.ms` URL.
-- **Cloudflare Tunnel (no account needed):**
+- **Option A (VS Code Dev Tunnels / Port Forwarding):** Open the **Ports** tab in VS Code, forward port `3000`, and set **Port Visibility** to **Public** (required so Telegram `POST` requests are not blocked by sign-in). Copy the generated `https://*.devtunnels.ms` URL.
+- **Option B (Cloudflare Tunnel, no account needed):**
   ```bash
   cloudflared tunnel --url http://localhost:3000
   ```
-- **ngrok:**
+- **Option C (ngrok):**
   ```bash
   ngrok http 3000
   ```
 
-Then point Telegram to your tunnel URL:
+Then point Telegram to the HTTPS URL from your chosen tunnel:
 
 ```bash
 npm run bot:setup -- https://<your-tunnel-url>
