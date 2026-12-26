@@ -83,6 +83,28 @@ Verify your deployment health endpoint:
 curl https://<your-domain>/api/telegram
 ```
 
+### Local Webhook Testing (Optional)
+
+Telegram requires a public HTTPS URL for webhooks and will not accept `http://localhost:3000`. To test the bot against your local `npm run dev` server, expose port `3000` with any tunnel below:
+
+- **VS Code Dev Tunnels (Port Forwarding):** Open the **Ports** tab in VS Code, forward port `3000`, and set **Port Visibility** to **Public** (required so Telegram `POST` requests are not blocked by sign-in). Copy the generated `https://*.devtunnels.ms` URL.
+- **Cloudflare Tunnel (no account needed):**
+  ```bash
+  cloudflared tunnel --url http://localhost:3000
+  ```
+- **ngrok:**
+  ```bash
+  ngrok http 3000
+  ```
+
+Then point Telegram to your tunnel URL:
+
+```bash
+npm run bot:setup -- https://<your-tunnel-url>
+```
+
+When you finish local testing, re-run `npm run bot:setup -- https://<your-production-domain>` so Telegram points back to your live deployment.
+
 ## Testing
 
 Run the unit test suite:
