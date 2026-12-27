@@ -119,6 +119,7 @@ describe("formatters & Markdown export", () => {
     });
 
     assert.ok(html.includes("<b>AgriPulse &lt;Smart&gt; &amp; Fast</b>"));
+    assert.ok(html.includes("<blockquote>Crop alerts for small farms</blockquote>"));
     assert.ok(html.includes("<b>UN SDG:</b> SDG 2 - Zero Hunger"));
     assert.ok(html.includes("• Flutter"));
   });
@@ -173,7 +174,7 @@ describe("formatters & Markdown export", () => {
     const { filename, markdown } = buildExportMarkdown(sample);
     assert.equal(filename, "agripulse-crop-advisory.md");
     assert.ok(markdown.startsWith("# AgriPulse Crop Advisory\n"));
-    assert.ok(markdown.includes("*Offline-first mobile diagnostics for farmers.*"));
+    assert.ok(markdown.includes("> Offline-first mobile diagnostics for farmers."));
     assert.ok(markdown.includes("## Problem Statement"));
     assert.ok(markdown.includes("**UN SDG:** SDG 2 - Zero Hunger  "));
     assert.ok(markdown.includes("**Feasibility:** Intermediate (3-4 months)"));

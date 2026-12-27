@@ -320,7 +320,7 @@ export function formatCapstoneIdeaHtml(idea: CapstoneIdea): string {
 
   return [
     `<b>${escapeHtml(idea.title)}</b>`,
-    `<i>${escapeHtml(idea.tagline)}</i>`,
+    `<blockquote>${escapeHtml(idea.tagline)}</blockquote>`,
     ``,
     `<b>Problem Statement</b>`,
     escapeHtml(idea.problemStatement),
@@ -460,7 +460,7 @@ export function buildExportMarkdown(messageText: string): {
     }
 
     if (i === 1 && !headingLabels.has(line)) {
-      mdLines.push(`*${line}*`);
+      mdLines.push(`> ${line}`);
       continue;
     }
 
