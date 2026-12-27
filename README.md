@@ -15,7 +15,7 @@ A serverless Next.js Telegram bot powered by **Google Gemini (`gemini-2.5-flash`
   - `Architecture & DB`: Generate system components, 3NF database tables, and core API endpoints
   - `Export as .md`: Download any brief, proposal, or schema as a Markdown file in Telegram
 - **Quick Commands:** `/start`, `/random`, `/saved`, `/help`, `/cancel`.
-- **Reliability, Database & Security:** Optional **Turso (libSQL / SQLite)** persistence (`@libsql/client`) with automatic in-memory fallback for global 15-second cooldowns, daily per-user AI quotas (`DAILY_AI_LIMIT`, refunded on Gemini failure), `update_id` deduplication, persistent multi-step state, cross-session anti-repetition, and `/saved` bookmarks. Also includes constant-time (`timingSafeEqual`) webhook auth, fail-closed production auth (`503`), 22-second Gemini timeout/retry budget, prompt-injection sanitization, group-chat spam protection, 256 KB body cap, and HTTP security headers.
+- **Reliability, Database & Security:** Optional **Turso (libSQL / SQLite)** persistence (`@libsql/client`) with automatic in-memory fallback for global 15-second cooldowns, daily per-user AI quotas (`DAILY_AI_LIMIT`, refunded on AI failure), `update_id` deduplication, persistent multi-step state, cross-session anti-repetition, and `/saved` bookmarks. Also includes optional **GroqCloud** automatic fallback (`openai/gpt-oss-120b` -> `qwen/qwen3.8-27b` -> `openai/gpt-oss-20b`) when Gemini rate-limits or fails, constant-time (`timingSafeEqual`) webhook auth, fail-closed production auth (`503`), prompt-injection sanitization, group-chat spam protection, 256 KB body cap, and HTTP security headers.
 - **SEO & WCAG 2.1 AA Landing Page:** Includes `robots.txt`, `sitemap.xml`, `SoftwareApplication` / `HowTo` / `FAQPage` / `VideoObject` JSON-LD, accessible mobile menu, and 0 KB client JS.
 
 ## Tech Stack
@@ -63,6 +63,7 @@ Copy `.env.example` to `.env.local` and fill in your values (get `GEMINI_API_KEY
 ```env
 TELEGRAM_TOKEN=your_telegram_bot_token
 GEMINI_API_KEY=your_gemini_api_key
+GROQ_API_KEY=your_groq_api_key
 TELEGRAM_WEBHOOK_SECRET=your_random_webhook_secret
 NEXT_PUBLIC_TELEGRAM_BOT_USERNAME=your_bot_username
 NEXT_PUBLIC_SITE_URL=https://your-app.vercel.app
@@ -140,7 +141,7 @@ npm test
 - `app/api/telegram/route.ts`: Telegram webhook (`POST`) and health check (`GET`) handler
 - `lib/capstone-options.ts`: Industry, project type, and tech stack options plus 2-column inline keyboards
 - `lib/telegram.ts`: Telegram Bot API client (`HTML` mode, plain-text fallback, timeouts, `answerCallbackQuery`, `sendChatAction`, `sendDocument`)
-- `lib/gemini.ts`: Singleton Gemini client with safety settings, total-budget retry/timeout, prompt-injection hardening, anti-repetition engine, and idea refinement
+- `lib/ai.ts`: Multi-provider AI client (Gemini primary + automatic GroqCloud fallback chain), safety settings, retry/timeout budgets, prompt-injection hardening, anti-repetition engine, and idea refinement
 - `lib/formatters.ts`: HTML formatters, input/title sanitizers, AI payload validators, title extractor, and Markdown export builder
 - `lib/db.ts` & `lib/bot-store.ts`: Turso (`@libsql/client`) singleton and repository layer with automatic in-memory fallback for quotas, deduplication, pending inputs, history, and `/saved` bookmarks
 - `db/schema.sql` & `scripts/init-db.mjs`: 3NF SQLite/libSQL schema and one-command initializer (`npm run db:init`)

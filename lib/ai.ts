@@ -34,11 +34,36 @@ export {
   sanitizeRefinementPrompt,
 };
 
-const MODEL_NAME = "gemini-2.5-flash";
-const GEMINI_TOTAL_BUDGET_MS = 22_000;
-const GEMINI_ATTEMPT_TIMEOUT_MS = 14_000;
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GROQ_MODELS = [
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
+];
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GEMINI_TOTAL_BUDGET_MS = 16_000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 11_000;
 const GEMINI_RETRY_BACKOFF_MS = 800;
-const GEMINI_MIN_RETRY_BUDGET_MS = 5_000;
+const GEMINI_MIN_RETRY_BUDGET_MS = 4_500;
+const GROQ_TIMEOUT_MS = 8_000;
+
+export function isGroqConfigured(): boolean {
+  return Boolean(process.env.GROQ_API_KEY?.trim());
+}
+
+function getGeminiModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+}
+
+function getGroqModels(): string[] {
+  const raw = process.env.GROQ_MODELS?.trim();
+  if (!raw) return DEFAULT_GROQ_MODELS;
+  const parsed = raw
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : DEFAULT_GROQ_MODELS;
+}
 
 const SAFETY_SETTINGS = [
   {
@@ -166,6 +191,97 @@ async function withRetry<T>(
   }
 }
 
+async function callGroqJson<T>(params: {
+  systemInstruction: string;
+  prompt: string;
+  jsonSchemaHint: string;
+  temperature: number;
+  topP?: number;
+  validator: (raw: unknown) => T | null;
+}): Promise<T | null> {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  const models = getGroqModels();
+  const fullSystem = `${params.systemInstruction}\n\nReturn ONLY a valid JSON object matching this exact structure (no markdown code fences, no extra keys):\n${params.jsonSchemaHint}`;
+
+  for (const model of models) {
+    try {
+      const res = await fetch(GROQ_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: fullSystem },
+            { role: "user", content: params.prompt },
+          ],
+          temperature: params.temperature,
+          ...(params.topP !== undefined ? { top_p: params.topP } : {}),
+          response_format: { type: "json_object" },
+        }),
+        signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+      });
+
+      if (!res.ok) {
+        console.warn(`Groq fallback (${model}) returned HTTP ${res.status}`);
+        continue;
+      }
+
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const content = data.choices?.[0]?.message?.content?.trim();
+      if (!content) continue;
+
+      const parsed = params.validator(JSON.parse(content));
+      if (parsed) {
+        console.info(
+          JSON.stringify({ event: "ai_fallback", provider: "groq", model })
+        );
+        return parsed;
+      }
+    } catch (error) {
+      console.warn(`Groq fallback (${model}) error:`, error);
+    }
+  }
+
+  return null;
+}
+
+const IDEA_JSON_HINT = `{
+  "title": "string",
+  "tagline": "string",
+  "problemStatement": "string",
+  "description": "string",
+  "unSdg": "string",
+  "difficulty": "string",
+  "techStack": ["string"],
+  "targetUsers": ["string"],
+  "keyFeatures": ["string"],
+  "suggestedResources": ["string"]
+}`;
+
+const PROPOSAL_JSON_HINT = `{
+  "generalProblem": "string",
+  "specificProblems": ["string"],
+  "generalObjective": "string",
+  "specificObjectives": ["string"],
+  "scope": ["string"],
+  "limitations": ["string"],
+  "significance": ["string"]
+}`;
+
+const ARCHITECTURE_JSON_HINT = `{
+  "architectureOverview": "string",
+  "components": ["string"],
+  "tables": [{ "name": "string", "purpose": "string", "keyFields": ["string"] }],
+  "coreEndpoints": ["string"]
+}`;
+
 export interface GenerateIdeaOptions {
   excludeTitles?: string[];
 }
@@ -220,63 +336,80 @@ Requirements:
 - Difficulty must include a realistic level and student team timeline (e.g., "Intermediate (3-4 months, 3-4 students)").
 - Include 3-5 target users, 5-6 concrete key features, and 2-3 real public APIs, datasets, or hardware modules.`;
 
-    const ai = getAiClient();
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction,
-          safetySettings: SAFETY_SETTINGS,
-          temperature: 0.95,
-          topP: 0.95,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              tagline: { type: Type.STRING },
-              problemStatement: { type: Type.STRING },
-              description: { type: Type.STRING },
-              unSdg: { type: Type.STRING },
-              difficulty: { type: Type.STRING },
-              techStack: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              targetUsers: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              keyFeatures: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              suggestedResources: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const ai = getAiClient();
+        const response = await withRetry(() =>
+          ai.models.generateContent({
+            model: getGeminiModel(),
+            contents: prompt,
+            config: {
+              systemInstruction,
+              safetySettings: SAFETY_SETTINGS,
+              temperature: 0.95,
+              topP: 0.95,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  tagline: { type: Type.STRING },
+                  problemStatement: { type: Type.STRING },
+                  description: { type: Type.STRING },
+                  unSdg: { type: Type.STRING },
+                  difficulty: { type: Type.STRING },
+                  techStack: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  targetUsers: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  keyFeatures: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  suggestedResources: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                },
+                required: [
+                  "title",
+                  "tagline",
+                  "problemStatement",
+                  "description",
+                  "unSdg",
+                  "difficulty",
+                  "techStack",
+                  "targetUsers",
+                  "keyFeatures",
+                  "suggestedResources",
+                ],
               },
             },
-            required: [
-              "title",
-              "tagline",
-              "problemStatement",
-              "description",
-              "unSdg",
-              "difficulty",
-              "techStack",
-              "targetUsers",
-              "keyFeatures",
-              "suggestedResources",
-            ],
-          },
-        },
-      })
-    );
+          })
+        );
 
-    const raw = response.text?.trim();
-    if (!raw) return null;
-    return validateAndNormalizeIdea(JSON.parse(raw));
+        const raw = response.text?.trim();
+        if (raw) {
+          const validated = validateAndNormalizeIdea(JSON.parse(raw));
+          if (validated) return validated;
+        }
+      } catch (error) {
+        console.error("Gemini generateCapstoneIdea error:", error);
+      }
+    }
+
+    return callGroqJson({
+      systemInstruction,
+      prompt,
+      jsonSchemaHint: IDEA_JSON_HINT,
+      temperature: 0.9,
+      topP: 0.95,
+      validator: validateAndNormalizeIdea,
+    });
   };
 
   try {
@@ -284,7 +417,7 @@ Requirements:
     const firstIdea = await runAttempt(firstAngle, excluded);
     if (!firstIdea) return null;
 
-    // Code-level duplicate check: if Gemini still repeated a recent title, re-roll once
+    // Code-level duplicate check: if the model still repeated a recent title, re-roll once
     if (excluded.length > 0 && isDuplicateIdeaTitle(firstIdea.title, excluded)) {
       const secondAngle = pickRandomFocusAngle(projectType, firstAngle);
       const retryIdea = await runAttempt(secondAngle, [
@@ -296,7 +429,7 @@ Requirements:
 
     return firstIdea;
   } catch (error) {
-    console.error("Gemini generateCapstoneIdea error:", error);
+    console.error("generateCapstoneIdea error:", error);
     return null;
   }
 }
@@ -328,68 +461,80 @@ ${safeRequest}
 
 Return the complete updated capstone idea JSON with updated title (if needed), tagline, problemStatement, description, unSdg, difficulty, techStack, targetUsers, keyFeatures, and suggestedResources.`;
 
-  try {
-    const ai = getAiClient();
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction,
-          safetySettings: SAFETY_SETTINGS,
-          temperature: 0.7,
-          topP: 0.9,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              tagline: { type: Type.STRING },
-              problemStatement: { type: Type.STRING },
-              description: { type: Type.STRING },
-              unSdg: { type: Type.STRING },
-              difficulty: { type: Type.STRING },
-              techStack: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const ai = getAiClient();
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: getGeminiModel(),
+          contents: prompt,
+          config: {
+            systemInstruction,
+            safetySettings: SAFETY_SETTINGS,
+            temperature: 0.7,
+            topP: 0.9,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                tagline: { type: Type.STRING },
+                problemStatement: { type: Type.STRING },
+                description: { type: Type.STRING },
+                unSdg: { type: Type.STRING },
+                difficulty: { type: Type.STRING },
+                techStack: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                targetUsers: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                keyFeatures: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                suggestedResources: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
               },
-              targetUsers: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              keyFeatures: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              suggestedResources: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
+              required: [
+                "title",
+                "tagline",
+                "problemStatement",
+                "description",
+                "unSdg",
+                "difficulty",
+                "techStack",
+                "targetUsers",
+                "keyFeatures",
+                "suggestedResources",
+              ],
             },
-            required: [
-              "title",
-              "tagline",
-              "problemStatement",
-              "description",
-              "unSdg",
-              "difficulty",
-              "techStack",
-              "targetUsers",
-              "keyFeatures",
-              "suggestedResources",
-            ],
           },
-        },
-      })
-    );
+        })
+      );
 
-    const raw = response.text?.trim();
-    if (!raw) return null;
-    return validateAndNormalizeIdea(JSON.parse(raw));
-  } catch (error) {
-    console.error("Gemini refineCapstoneIdea error:", error);
-    return null;
+      const raw = response.text?.trim();
+      if (raw) {
+        const validated = validateAndNormalizeIdea(JSON.parse(raw));
+        if (validated) return validated;
+      }
+    } catch (error) {
+      console.error("Gemini refineCapstoneIdea error:", error);
+    }
   }
+
+  return callGroqJson({
+    systemInstruction,
+    prompt,
+    jsonSchemaHint: IDEA_JSON_HINT,
+    temperature: 0.7,
+    topP: 0.9,
+    validator: validateAndNormalizeIdea,
+  });
 }
 
 export async function expandCapstoneProposal(
@@ -408,64 +553,75 @@ ${ideaContext.slice(0, 3500)}
 
 Keep each item concise and specific so it reads cleanly in Telegram.`;
 
-  try {
-    const ai = getAiClient();
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction,
-          safetySettings: SAFETY_SETTINGS,
-          temperature: 0.45,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              generalProblem: { type: Type.STRING },
-              specificProblems: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const ai = getAiClient();
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: getGeminiModel(),
+          contents: prompt,
+          config: {
+            systemInstruction,
+            safetySettings: SAFETY_SETTINGS,
+            temperature: 0.45,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                generalProblem: { type: Type.STRING },
+                specificProblems: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                generalObjective: { type: Type.STRING },
+                specificObjectives: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                scope: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                limitations: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                significance: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
               },
-              generalObjective: { type: Type.STRING },
-              specificObjectives: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              scope: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              limitations: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              significance: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
+              required: [
+                "generalProblem",
+                "specificProblems",
+                "generalObjective",
+                "specificObjectives",
+                "scope",
+                "limitations",
+                "significance",
+              ],
             },
-            required: [
-              "generalProblem",
-              "specificProblems",
-              "generalObjective",
-              "specificObjectives",
-              "scope",
-              "limitations",
-              "significance",
-            ],
           },
-        },
-      })
-    );
+        })
+      );
 
-    const raw = response.text?.trim();
-    if (!raw) return null;
-    return validateAndNormalizeProposal(JSON.parse(raw));
-  } catch (error) {
-    console.error("Gemini expandCapstoneProposal error:", error);
-    return null;
+      const raw = response.text?.trim();
+      if (raw) {
+        const validated = validateAndNormalizeProposal(JSON.parse(raw));
+        if (validated) return validated;
+      }
+    } catch (error) {
+      console.error("Gemini expandCapstoneProposal error:", error);
+    }
   }
+
+  return callGroqJson({
+    systemInstruction,
+    prompt,
+    jsonSchemaHint: PROPOSAL_JSON_HINT,
+    temperature: 0.45,
+    validator: validateAndNormalizeProposal,
+  });
 }
 
 export async function generateArchitectureAndSchema(
@@ -485,61 +641,72 @@ Guidelines:
 - Provide 4-6 core normalized (3NF) database tables with purpose and key fields (including primary/foreign keys).
 - Provide 4-6 core API endpoints or system modules.`;
 
-  try {
-    const ai = getAiClient();
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction,
-          safetySettings: SAFETY_SETTINGS,
-          temperature: 0.45,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              architectureOverview: { type: Type.STRING },
-              components: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              tables: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    name: { type: Type.STRING },
-                    purpose: { type: Type.STRING },
-                    keyFields: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const ai = getAiClient();
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: getGeminiModel(),
+          contents: prompt,
+          config: {
+            systemInstruction,
+            safetySettings: SAFETY_SETTINGS,
+            temperature: 0.45,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                architectureOverview: { type: Type.STRING },
+                components: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                tables: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING },
+                      purpose: { type: Type.STRING },
+                      keyFields: {
+                        type: Type.ARRAY,
+                        items: { type: Type.STRING },
+                      },
                     },
+                    required: ["name", "purpose", "keyFields"],
                   },
-                  required: ["name", "purpose", "keyFields"],
+                },
+                coreEndpoints: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
                 },
               },
-              coreEndpoints: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
+              required: [
+                "architectureOverview",
+                "components",
+                "tables",
+                "coreEndpoints",
+              ],
             },
-            required: [
-              "architectureOverview",
-              "components",
-              "tables",
-              "coreEndpoints",
-            ],
           },
-        },
-      })
-    );
+        })
+      );
 
-    const raw = response.text?.trim();
-    if (!raw) return null;
-    return validateAndNormalizeArchitecture(JSON.parse(raw));
-  } catch (error) {
-    console.error("Gemini generateArchitectureAndSchema error:", error);
-    return null;
+      const raw = response.text?.trim();
+      if (raw) {
+        const validated = validateAndNormalizeArchitecture(JSON.parse(raw));
+        if (validated) return validated;
+      }
+    } catch (error) {
+      console.error("Gemini generateArchitectureAndSchema error:", error);
+    }
   }
+
+  return callGroqJson({
+    systemInstruction,
+    prompt,
+    jsonSchemaHint: ARCHITECTURE_JSON_HINT,
+    temperature: 0.45,
+    validator: validateAndNormalizeArchitecture,
+  });
 }

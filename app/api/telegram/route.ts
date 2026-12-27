@@ -42,10 +42,11 @@ import {
   formatExpandedProposalHtml,
   generateArchitectureAndSchema,
   generateCapstoneIdea,
+  isGroqConfigured,
   refineCapstoneIdea,
   sanitizeCustomTech,
   sanitizeRefinementPrompt,
-} from "@/lib/gemini";
+} from "@/lib/ai";
 import {
   type TelegramCallbackQuery,
   type TelegramMessage,
@@ -978,6 +979,7 @@ export async function GET() {
       configured: {
         telegram: Boolean(process.env.TELEGRAM_TOKEN),
         gemini: Boolean(process.env.GEMINI_API_KEY),
+        groq: isGroqConfigured(),
         webhookSecret: Boolean(process.env.TELEGRAM_WEBHOOK_SECRET),
         database: databaseConfigured,
         databaseConnected,
@@ -988,7 +990,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!process.env.TELEGRAM_TOKEN || !process.env.GEMINI_API_KEY) {
+  if (
+    !process.env.TELEGRAM_TOKEN ||
+    (!process.env.GEMINI_API_KEY && !isGroqConfigured())
+  ) {
     return NextResponse.json(
       { error: "Server configuration error" },
       { status: 500, headers: NO_STORE_HEADERS }
