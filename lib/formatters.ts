@@ -450,6 +450,7 @@ export function buildExportMarkdown(messageText: string): {
   ]);
 
   const mdLines: string[] = [`# ${firstLine}`, ""];
+  let currentSection = "";
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -459,26 +460,47 @@ export function buildExportMarkdown(messageText: string): {
     }
 
     if (i === 1 && !headingLabels.has(line)) {
-      mdLines.push(`> ${line}`);
+      mdLines.push(`*${line}*`);
       continue;
     }
 
     if (headingLabels.has(line)) {
+      currentSection = line;
       mdLines.push(`## ${line}`);
       continue;
     }
 
     if (line.startsWith("• ")) {
-      mdLines.push(`- ${line.slice(2)}`);
+      const item = line.slice(2);
+      if (currentSection === "Suggested Database Tables (3NF)") {
+        const sepIdx = item.indexOf(" — ");
+        if (sepIdx > 0) {
+          const tableName = item.slice(0, sepIdx).trim();
+          const purpose = item.slice(sepIdx + 3).trim();
+          mdLines.push(`- \`${tableName}\` — ${purpose}`);
+          continue;
+        }
+      }
+      if (currentSection === "Core API Endpoints / Modules") {
+        mdLines.push(`- \`${item}\``);
+        continue;
+      }
+      mdLines.push(`- ${item}`);
       continue;
     }
 
     if (line.startsWith("Fields:")) {
-      mdLines.push(`  - **Fields:** \`${line.slice("Fields:".length).trim()}\``);
+      mdLines.push(`  - *Fields:* \`${line.slice("Fields:".length).trim()}\``);
       continue;
     }
 
-    if (line.startsWith("UN SDG:") || line.startsWith("Feasibility:")) {
+    if (line.startsWith("UN SDG:")) {
+      const [label, ...rest] = line.split(":");
+      mdLines.push(`**${label}:** ${rest.join(":").trim()}  `);
+      continue;
+    }
+
+    if (line.startsWith("Feasibility:")) {
       const [label, ...rest] = line.split(":");
       mdLines.push(`**${label}:** ${rest.join(":").trim()}`);
       continue;
