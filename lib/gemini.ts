@@ -59,8 +59,18 @@ const SAFETY_SETTINGS = [
   },
 ];
 
+const OFFLINE_FIRST_ANGLE =
+  "offline-first field operations for low-connectivity areas";
+
+const OFFLINE_CAPABLE_PROJECT_TYPES = new Set([
+  "Mobile App",
+  "Web + Mobile System",
+  "Desktop App",
+  "IoT App",
+]);
+
 const FOCUS_ANGLES = [
-  "offline-first field operations for low-connectivity areas",
+  OFFLINE_FIRST_ANGLE,
   "micro-business or local cooperative workflow automation",
   "preventive maintenance and early warning detection",
   "accessibility and assistive technology for underserved users",
@@ -89,10 +99,11 @@ function getAiClient(): GoogleGenAI {
   return cachedAiClient;
 }
 
-function pickRandomFocusAngle(exclude?: string): string {
-  const pool = exclude
-    ? FOCUS_ANGLES.filter((a) => a !== exclude)
-    : FOCUS_ANGLES;
+function pickRandomFocusAngle(projectType: string, exclude?: string): string {
+  const allowOffline = OFFLINE_CAPABLE_PROJECT_TYPES.has(projectType);
+  const pool = FOCUS_ANGLES.filter(
+    (a) => a !== exclude && (allowOffline || a !== OFFLINE_FIRST_ANGLE)
+  );
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -179,7 +190,8 @@ Academic & safety rules:
 - Titles must be safe, original, and trademark-free: never copy or mash up real commercial brands (no "Uber for X", "Grab-", "Shopee-", etc.), never make exaggerated claims, and avoid overused AI buzzword names (such as Smart-, -Pulse, -Sync, -Hub, -Flow, -Guard).
 Quality & feasibility rules:
 - Must be realistically buildable by a 2-4 student team within 1-2 semesters on a student budget (free-tier cloud, real public datasets, or affordable off-the-shelf hardware like ESP32/Raspberry Pi when hardware fits).
-- Avoid plain CRUD clones (basic attendance, simple inventory, generic e-commerce/LMS) by including one concrete technical differentiator (e.g., offline-first sync, OCR, GIS routing, anomaly detection, or computer vision).
+- Avoid plain CRUD clones (basic attendance, simple inventory, generic e-commerce/LMS) by including one concrete technical differentiator (e.g., OCR document parsing, GIS routing, anomaly detection, scheduling optimization, or computer vision).
+- Match the architecture to <project_type> and <tech_stack>: only propose offline-first or local-sync mechanics for Mobile App, Web + Mobile System, Desktop App, or IoT App—never force offline-first sync onto standard Web Apps or Chatbots.
 - Name specific real-world stakeholders (for example, barangay midwives, campus lab technicians, cold-chain drivers) rather than generic "users and admins".
 - Cite only real, verifiable public APIs, datasets, or hardware modules. Never invent fake APIs.
 - The primary problem and core value proposition must stay strictly centered on <industry>; treat <focus_angle> only as a secondary engineering lens.
@@ -268,13 +280,13 @@ Requirements:
   };
 
   try {
-    const firstAngle = pickRandomFocusAngle();
+    const firstAngle = pickRandomFocusAngle(projectType);
     const firstIdea = await runAttempt(firstAngle, excluded);
     if (!firstIdea) return null;
 
     // Code-level duplicate check: if Gemini still repeated a recent title, re-roll once
     if (excluded.length > 0 && isDuplicateIdeaTitle(firstIdea.title, excluded)) {
-      const secondAngle = pickRandomFocusAngle(firstAngle);
+      const secondAngle = pickRandomFocusAngle(projectType, firstAngle);
       const retryIdea = await runAttempt(secondAngle, [
         firstIdea.title,
         ...excluded,
