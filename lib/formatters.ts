@@ -34,16 +34,39 @@ export function sanitizeRefinementPrompt(input: string): string {
     .slice(0, 240);
 }
 
+function truncateCleanly(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  const sliced = text.slice(0, maxLength);
+
+  // Prefer ending at a complete sentence if one ends in the latter 40%
+  const lastSentenceEnd = Math.max(
+    sliced.lastIndexOf(". "),
+    sliced.lastIndexOf("! "),
+    sliced.lastIndexOf("? ")
+  );
+  if (lastSentenceEnd >= Math.floor(maxLength * 0.6)) {
+    return sliced.slice(0, lastSentenceEnd + 1).trim();
+  }
+
+  // Otherwise trim to the last complete word
+  const lastSpace = sliced.lastIndexOf(" ");
+  if (lastSpace >= Math.floor(maxLength * 0.5)) {
+    return sliced.slice(0, lastSpace).replace(/[,;:\-–—]+$/, "").trim();
+  }
+
+  return sliced.trim();
+}
+
 function sanitizeAiText(input: unknown, maxLength: number): string {
   if (typeof input !== "string") return "";
-  return input
+  const cleaned = input
     .replace(/[\u0000-\u001F\u007F]/g, " ")
     .replace(/\p{Extended_Pictographic}/gu, "")
     .replace(/\uFE0F/g, "")
     .replace(/[*_`]+/g, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
+    .trim();
+  return truncateCleanly(cleaned, maxLength);
 }
 
 function sanitizeAiList(
@@ -141,9 +164,9 @@ export function validateAndNormalizeIdea(raw: unknown): CapstoneIdea | null {
   const obj = raw as Record<string, unknown>;
 
   const title = sanitizeIdeaTitle(obj.title);
-  const tagline = sanitizeAiText(obj.tagline, 180);
-  const problemStatement = sanitizeAiText(obj.problemStatement, 600);
-  const description = sanitizeAiText(obj.description, 600);
+  const tagline = sanitizeAiText(obj.tagline, 200);
+  const problemStatement = sanitizeAiText(obj.problemStatement, 750);
+  const description = sanitizeAiText(obj.description, 750);
   const unSdg = sanitizeAiText(obj.unSdg, 100);
   const difficulty = sanitizeAiText(obj.difficulty, 100);
 
