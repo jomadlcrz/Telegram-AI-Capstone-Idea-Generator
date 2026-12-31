@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
         headers: noIndexHeaders,
       },
       {
+        source: "/favicon.ico",
+        headers: noIndexHeaders,
+      },
+      {
         source: "/api/:path*",
         headers: noIndexHeaders,
       },
